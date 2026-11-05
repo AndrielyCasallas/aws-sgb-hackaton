@@ -8,7 +8,7 @@ Plataforma open-source para gestionar hackathons y game jams. Incluye:
 - Creación de eventos y proyectos.
 - Evaluación de proyectos por jurados y administradores.
 - Resultados visibles para cada participante.
-- Docker Compose para levantar frontend y API.
+- Docker Compose con Nginx como único punto de entrada.
 - Conexión a un servidor MySQL externo.
 
 ## Estructura
@@ -47,11 +47,16 @@ Los archivos `.env` están ignorados por Git y nunca deben subirse.
 docker compose up -d --build
 ```
 
-URLs:
+URLs (usando el puerto configurado en `GATEWAY_PORT`):
 
-- Frontend: http://localhost:3000
-- API: http://localhost:8000
-- Swagger: http://localhost:8000/docs
+- Aplicación: http://localhost:18437
+- API: http://localhost:18437/api/v1
+- Swagger: http://localhost:18437/docs
+
+Nginx funciona como puente inverso: `/` se dirige al frontend y `/api/` a la
+API. Los servicios `api` y `frontend` no publican puertos en el host; solo están
+expuestos dentro de la red Docker `hackaton_net`. Cambia `GATEWAY_PORT` al
+puerto que deba consumir tu gateway.
 
 Para detener el stack:
 
