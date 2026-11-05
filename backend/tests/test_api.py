@@ -370,4 +370,8 @@ async def test_only_admin_can_read_winners_by_category(client):
         "Mejor diseño",
         "Mejor ejecución técnica y web",
     }
+    awarded_projects = [
+        winner["project"]["id"] for winner in winners.json() if winner["project"] is not None
+    ]
+    assert len(awarded_projects) == len(set(awarded_projects)) == 1
     assert winners.json()[0]["project"]["title"] == "Winning Game"

@@ -33,6 +33,11 @@ el identificador del proyecto en orden ascendente.
 
 Las categorías se calculan automáticamente a partir de las evaluaciones:
 
+Cada proyecto puede ganar **una sola categoría**. Las categorías se resuelven en
+el orden mostrado; cuando un proyecto gana una categoría, queda excluido de las
+siguientes. Así se garantiza que los reconocimientos se repartan entre
+proyectos diferentes.
+
 ### 🏆 Mejor videojuego — Premio principal
 Se entrega al proyecto con el mayor promedio de puntaje total.
 * 1 Desk Mat
@@ -74,7 +79,7 @@ GET /api/v1/projects/winners
 
 La ruta requiere `X-API-Key`, un JWT válido y rol `admin`. Devuelve una entrada
 por categoría, el proyecto ganador y su puntaje. Si una categoría todavía no
-tiene evaluaciones, devuelve `project: null`.
+tiene proyectos elegibles, devuelve `project: null`.
 
 Los participantes solo pueden consultar sus propios resultados mediante la vista
 **Mi proyecto**.

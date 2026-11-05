@@ -69,15 +69,21 @@ async def list_winners(
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> list[WinnerResponse]:
     winners: list[WinnerResponse] = []
+    awarded_project_ids: set[str] = set()
     for category, description, score_field in WINNER_CATEGORIES:
-        result = await session.execute(
+        query = (
             select(Project, func.avg(score_field).label("score"))
             .join(Evaluation, Evaluation.project_id == Project.id)
             .group_by(Project.id)
             .order_by(func.avg(score_field).desc(), Project.created_at.asc(), Project.id.asc())
             .limit(1)
         )
+        if awarded_project_ids:
+            query = query.where(Project.id.not_in(awarded_project_ids))
+        result = await session.execute(query)
         winner = result.first()
+        if winner:
+            awarded_project_ids.add(winner.Project.id)
         winners.append(
             WinnerResponse(
                 category=category,
