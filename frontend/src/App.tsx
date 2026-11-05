@@ -64,7 +64,7 @@ function App() {
       <Sidebar user={user} view={view} setView={setView} logout={logout} />
       <main className="main-content">
         <header className="topbar">
-          <div className="mobile-brand"><span className="brand-mark">F</span> ForgeHub</div>
+          <div className="mobile-brand"><span className="brand-mark">G</span> game-jam-AWS-Salle</div>
           <div className="topbar-actions"><span className="connection-dot" /> API conectada</div>
         </header>
         {view === "overview" && <Overview user={user} setView={setView} />}
@@ -114,7 +114,7 @@ function AuthScreen({ onAuthenticated, notify }: { onAuthenticated: (user: User)
     <div className="auth-page">
       <div className="auth-decoration"><div className="orb orb-one" /><div className="orb orb-two" /><span className="grid-label">BUILD<br />BOLD<br />IDEAS<span>.</span></span></div>
       <div className="auth-panel">
-        <div className="auth-brand"><span className="brand-mark">F</span><span>ForgeHub</span></div>
+        <div className="auth-brand"><span className="brand-mark">G</span><span>game-jam-AWS-Salle</span></div>
         <div className="auth-copy"><p className="eyebrow">PLATAFORMA CREATIVA</p><h1>{mode === "login" ? "Convierte ideas<br /><em>en impacto.</em>" : "Únete a la<br /><em>comunidad.</em>"}</h1><p>Tu espacio para crear, colaborar y competir en los mejores hackathons.</p></div>
         <form className="auth-form" onSubmit={submit}>
           {mode === "register" && <label>Nombre completo<input name="name" required placeholder="Tu nombre" /></label>}
@@ -139,7 +139,7 @@ function Sidebar({ user, view, setView, logout }: { user: User; view: View; setV
     { id: "my-project", label: "Mi proyecto", icon: "♡", roles: ["participant"] },
     { id: "score", label: "Calificar", icon: "✦", roles: ["jury", "admin"] },
   ];
-  return <aside className="sidebar"><div className="brand"><span className="brand-mark">F</span><span>ForgeHub</span></div><div className="workspace-label">WORKSPACE</div><nav>{items.filter((item) => item.roles.includes(user.role)).map((item) => <button key={item.id} className={view === item.id ? "nav-item active" : "nav-item"} onClick={() => setView(item.id)}><span>{item.icon}</span>{item.label}</button>)}</nav><div className="sidebar-bottom"><div className="user-card"><div className="avatar">{user.name[0]?.toUpperCase()}</div><div><strong>{user.name}</strong><span>{roleLabels[user.role]}</span></div><button className="logout" onClick={logout} title="Cerrar sesión">↗</button></div><span className="version">FORGEHUB v0.1 · LIVE</span></div></aside>;
+  return <aside className="sidebar"><div className="brand"><span className="brand-mark">G</span><span>game-jam-AWS-Salle</span></div><div className="workspace-label">NAVEGACIÓN</div><nav aria-label="Navegación principal">{items.filter((item) => item.roles.includes(user.role)).map((item) => <button key={item.id} aria-label={item.label} className={view === item.id ? "nav-item active" : "nav-item"} onClick={() => setView(item.id)}><span aria-hidden="true">{item.icon}</span><b>{item.label}</b></button>)}</nav><div className="sidebar-bottom"><div className="user-card"><div className="avatar">{user.name[0]?.toUpperCase()}</div><div><strong>{user.name}</strong><span>{roleLabels[user.role]}</span></div><button className="logout" onClick={logout} title="Cerrar sesión" aria-label="Cerrar sesión">↗</button></div><span className="version">GAME JAM · AWS SALLE</span></div></aside>;
 }
 
 function Overview({ user, setView }: { user: User; setView: (view: View) => void }) {
