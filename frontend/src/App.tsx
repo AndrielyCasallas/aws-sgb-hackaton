@@ -1,0 +1,276 @@
+import { FormEvent, useEffect, useMemo, useState, type ReactNode } from "react";
+import { PatternFormat } from "react-number-format";
+import {
+  clearSession,
+  createEvent,
+  createProject,
+  evaluateProject,
+  getEvents,
+  getMyProjects,
+  getProjects,
+  getStoredUser,
+  getToken,
+  login,
+  register,
+  setSession,
+  userFromToken,
+} from "./api";
+import type { Event, MyProject, Project, Role, User } from "./types";
+
+type View = "overview" | "events" | "projects" | "score" | "my-project";
+
+const roleLabels: Record<Role, string> = {
+  participant: "Participante",
+  jury: "Jurado",
+  admin: "Administrador",
+};
+
+function App() {
+  const [user, setUser] = useState<User | null>(() => {
+    const storedUser = getStoredUser();
+    const token = getToken();
+    if (!storedUser || !token) return storedUser;
+    try {
+      return { ...storedUser, role: userFromToken(token) };
+    } catch {
+      return storedUser;
+    }
+  });
+  const [view, setView] = useState<View>("overview");
+  const [toast, setToast] = useState("");
+
+  useEffect(() => {
+    const expired = () => setUser(null);
+    window.addEventListener("auth-expired", expired);
+    return () => window.removeEventListener("auth-expired", expired);
+  }, []);
+
+  const notify = (message: string) => {
+    setToast(message);
+    window.setTimeout(() => setToast(""), 3200);
+  };
+
+  if (!user || !getToken()) {
+    return <AuthScreen onAuthenticated={(next) => setUser(next)} notify={notify} />;
+  }
+
+  const logout = () => {
+    clearSession();
+    setUser(null);
+  };
+
+  return (
+    <div className="app-shell">
+      <Sidebar user={user} view={view} setView={setView} logout={logout} />
+      <main className="main-content">
+        <header className="topbar">
+          <div className="mobile-brand"><span className="brand-mark">F</span> ForgeHub</div>
+          <div className="topbar-actions"><span className="connection-dot" /> API conectada</div>
+        </header>
+        {view === "overview" && <Overview user={user} setView={setView} />}
+        {view === "events" && <EventsView user={user} notify={notify} />}
+        {view === "projects" && <ProjectsView user={user} notify={notify} />}
+        {view === "my-project" && <MyProjectView notify={notify} />}
+        {view === "score" && <ScoreView notify={notify} />}
+      </main>
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}
+
+function AuthScreen({ onAuthenticated, notify }: { onAuthenticated: (user: User) => void; notify: (message: string) => void }) {
+  const [mode, setMode] = useState<"login" | "register">("login");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setError("");
+    setLoading(true);
+    const data = new FormData(event.currentTarget);
+    try {
+      if (mode === "register") {
+        await register({
+          name: String(data.get("name")),
+          email: String(data.get("email")),
+          phone: String(data.get("phone") || "").replace(/\D/g, ""),
+          password: String(data.get("password")),
+        });
+        notify("Cuenta creada. Ahora inicia sesión.");
+        setMode("login");
+      } else {
+        const token = await login(String(data.get("email")), String(data.get("password")));
+        const role = userFromToken(token.access_token);
+        const current: User = { id: "", name: String(data.get("email")).split("@")[0], email: String(data.get("email")), phone: null, role };
+        setSession(token.access_token, current);
+        onAuthenticated(current);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "No se pudo completar la operación");
+    } finally {
+      setLoading(false);
+    }
+  };
+  return (
+    <div className="auth-page">
+      <div className="auth-decoration"><div className="orb orb-one" /><div className="orb orb-two" /><span className="grid-label">BUILD<br />BOLD<br />IDEAS<span>.</span></span></div>
+      <div className="auth-panel">
+        <div className="auth-brand"><span className="brand-mark">F</span><span>ForgeHub</span></div>
+        <div className="auth-copy"><p className="eyebrow">PLATAFORMA CREATIVA</p><h1>{mode === "login" ? "Convierte ideas<br /><em>en impacto.</em>" : "Únete a la<br /><em>comunidad.</em>"}</h1><p>Tu espacio para crear, colaborar y competir en los mejores hackathons.</p></div>
+        <form className="auth-form" onSubmit={submit}>
+          {mode === "register" && <label>Nombre completo<input name="name" required placeholder="Tu nombre" /></label>}
+          <label>Correo electrónico<input name="email" type="email" required placeholder="tu@email.com" /></label>
+          {mode === "register" && <label>Teléfono <span className="optional">opcional · Colombia</span><PatternFormat name="phone" format="### ### ####" mask="_" allowEmptyFormatting placeholder="300 123 4567" /></label>}
+          <label>Contraseña<input name="password" type="password" minLength={8} required placeholder="••••••••" /></label>
+          {error && <div className="form-error">{error}</div>}
+          <button className="primary-button wide" disabled={loading}>{loading ? "Procesando..." : mode === "login" ? "Entrar al workspace  →" : "Crear cuenta  →"}</button>
+        </form>
+        <p className="switch-auth">{mode === "login" ? "¿Aún no tienes cuenta?" : "¿Ya tienes una cuenta?"} <button onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }}>{mode === "login" ? "Regístrate" : "Inicia sesión"}</button></p>
+        <small className="secure-note">● Conexión segura · Acceso protegido</small>
+      </div>
+    </div>
+  );
+}
+
+function Sidebar({ user, view, setView, logout }: { user: User; view: View; setView: (view: View) => void; logout: () => void }) {
+  const items: { id: View; label: string; icon: string; roles: Role[] }[] = [
+    { id: "overview", label: "Resumen", icon: "⌂", roles: ["participant", "jury", "admin"] },
+    { id: "events", label: "Eventos", icon: "◈", roles: ["participant", "jury", "admin"] },
+    { id: "projects", label: "Proyectos", icon: "▦", roles: ["jury", "admin"] },
+    { id: "my-project", label: "Mi proyecto", icon: "♡", roles: ["participant"] },
+    { id: "score", label: "Calificar", icon: "✦", roles: ["jury", "admin"] },
+  ];
+  return <aside className="sidebar"><div className="brand"><span className="brand-mark">F</span><span>ForgeHub</span></div><div className="workspace-label">WORKSPACE</div><nav>{items.filter((item) => item.roles.includes(user.role)).map((item) => <button key={item.id} className={view === item.id ? "nav-item active" : "nav-item"} onClick={() => setView(item.id)}><span>{item.icon}</span>{item.label}</button>)}</nav><div className="sidebar-bottom"><div className="user-card"><div className="avatar">{user.name[0]?.toUpperCase()}</div><div><strong>{user.name}</strong><span>{roleLabels[user.role]}</span></div><button className="logout" onClick={logout} title="Cerrar sesión">↗</button></div><span className="version">FORGEHUB v0.1 · LIVE</span></div></aside>;
+}
+
+function Overview({ user, setView }: { user: User; setView: (view: View) => void }) {
+  const cards = user.role === "admin" ? [
+    ["◈", "Crear evento", "Organiza un nuevo hackathon para la comunidad.", "events", "Gestionar eventos"],
+    ["▦", "Gestionar proyectos", "Revisa y administra las ideas inscritas.", "projects", "Ver proyectos"],
+  ] : user.role === "participant" ? [
+    ["◈", "Explora eventos", "Descubre el próximo reto y empieza a crear.", "events", "Ver eventos"],
+    ["▦", "Tu proyecto", "Comparte tu idea y revisa cómo va.", "my-project", "Ver mi proyecto"],
+  ] : [["✦", "Evalúa proyectos", "Tu criterio impulsa a los próximos ganadores.", "score", "Comenzar evaluación"], ["▦", "Proyectos inscritos", "Explora las ideas de la comunidad.", "projects", "Ver proyectos"]];
+  return <section className="page"><div className="welcome"><div><p className="eyebrow">MIÉRCOLES, 04 NOVIEMBRE 2026</p><h1>Hola, {user.name.split(" ")[0]} <span className="wave">✦</span></h1><p className="muted">Todo lo que necesitas para hacer realidad tu próxima gran idea.</p></div><div className="role-pill">{roleLabels[user.role]}</div></div><div className="stat-grid"><div className="stat-card accent"><span>PRÓXIMO EVENTO</span><strong>Global Game Jam</strong><small>01 — 03 DIC 2026</small></div><div className="stat-card"><span>ESTADO DE LA PLATAFORMA</span><strong><i className="status-dot" /> Operativa</strong><small>Todos los sistemas funcionando</small></div><div className="stat-card"><span>TU NIVEL</span><strong>{user.role === "jury" ? "Jurado experto" : user.role === "admin" ? "Administrador" : "Creador"}</strong><small>Construye tu trayectoria</small></div></div><div className="section-heading"><div><p className="eyebrow">EMPIEZA AQUÍ</p><h2>Tu workspace, a tu manera.</h2></div></div><div className="action-grid">{cards.map(([icon, title, text, target, action]) => <div className="action-card" key={title}><span className="action-icon">{icon}</span><h3>{title}</h3><p>{text}</p><button className="text-button" onClick={() => setView(target as View)}>{action} <span>→</span></button></div>)}</div></section>;
+}
+
+function EventsView({ user, notify }: { user: User; notify: (message: string) => void }) {
+  const [events, setEvents] = useState<Event[]>([]);
+  const [showForm, setShowForm] = useState(user.role === "admin");
+  const [showProjectForm, setShowProjectForm] = useState(user.role === "participant");
+  const load = () => getEvents().then(setEvents).catch((error) => notify(error.message));
+  useEffect(() => { void load(); }, []);
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    try {
+      await createEvent({ name: String(data.get("name")), slug: String(data.get("slug")), description: String(data.get("description") || ""), start_date: `${data.get("start_date")}T10:00:00`, end_date: `${data.get("end_date")}T18:00:00`, is_active: true });
+      notify("Evento creado correctamente"); setShowForm(false); load();
+    } catch (error) { notify(error instanceof Error ? error.message : "No se pudo crear"); }
+  };
+  const createProjectFromForm = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    try {
+      await createProject({
+        event_id: String(data.get("event_id")),
+        title: String(data.get("title")),
+        description: String(data.get("description")),
+        repository_url: String(data.get("repository_url")),
+        demo_url: String(data.get("demo_url")),
+      });
+      notify("Proyecto creado correctamente");
+      setShowProjectForm(false);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo crear el proyecto");
+    }
+  };
+  return <section className="page"><PageHeader eyebrow="AGENDA" title="Eventos" description="Encuentra el reto perfecto para tu próxima creación." action={<div className="header-actions">{(user.role === "participant" || user.role === "admin") && <button className="primary-button secondary-button" onClick={() => setShowProjectForm(!showProjectForm)}>+ Crear proyecto</button>}{user.role === "admin" && <button className="primary-button" onClick={() => setShowForm(!showForm)}>+ Nuevo evento</button>}</div>} />{showProjectForm && (user.role === "participant" || user.role === "admin") && <form className="project-create-form" onSubmit={createProjectFromForm}><h3>Nuevo proyecto</h3><div className="form-grid"><select name="event_id" required defaultValue=""><option value="" disabled>Selecciona un evento</option>{events.map((event) => <option key={event.id} value={event.id}>{event.name}</option>)}</select><input name="title" required maxLength={150} placeholder="Título del proyecto" /><textarea name="description" required placeholder="Describe tu idea" /><input name="repository_url" type="url" required placeholder="URL del repositorio" /><input name="demo_url" type="url" required placeholder="URL de la demo" /></div><button className="primary-button">Guardar proyecto</button></form>}{showForm && user.role === "admin" && <form className="inline-form" onSubmit={submit}><input name="name" required placeholder="Nombre del evento" /><input name="slug" required placeholder="slug-del-evento" /><input name="start_date" required type="date" /><input name="end_date" required type="date" /><input name="description" placeholder="Descripción breve" /><button className="primary-button">Crear evento</button></form>}<div className="event-list">{events.length === 0 ? <Empty text="No hay eventos creados todavía." /> : events.map((event) => <article className="event-card" key={event.id}><div className="date-block"><strong>{new Date(event.start_date).toLocaleDateString("es", { day: "2-digit" })}</strong><span>{new Date(event.start_date).toLocaleDateString("es", { month: "short" }).toUpperCase()}</span></div><div className="event-info"><div className="event-title-row"><h3>{event.name}</h3><span className={event.is_active ? "badge green" : "badge"}>{event.is_active ? "Activo" : "Cerrado"}</span></div><p>{event.description || "Un nuevo espacio para construir ideas extraordinarias."}</p><small>{new Date(event.start_date).toLocaleDateString("es")} — {new Date(event.end_date).toLocaleDateString("es")}</small></div><span className="arrow">→</span></article>)}</div></section>;
+}
+
+function ProjectsView({ user, notify }: { user: User; notify: (message: string) => void }) {
+  const [projects, setProjects] = useState<Project[]>([]);
+  useEffect(() => { getProjects().then(setProjects).catch((error) => notify(error.message)); }, []);
+  return <section className="page"><PageHeader eyebrow="PORTAFOLIO" title="Proyectos" description={user.role === "jury" ? "Explora las ideas que esperan tu criterio." : "Vista general de todas las creaciones."} /><div className="project-grid">{projects.length === 0 ? <Empty text="Aún no hay proyectos para mostrar." /> : projects.map((project) => <article className="project-card" key={project.id}><div className="project-cover"><span>PROJECT / {project.id.slice(0, 4).toUpperCase()}</span><strong>{project.title.slice(0, 1)}</strong></div><div className="project-content"><div className="project-title"><h3>{project.title}</h3><span>↗</span></div><p>{project.description}</p><div className="project-footer"><small>Evento {project.event_id.slice(0, 8)}...</small>{project.repository_url && <a href={project.repository_url} target="_blank" rel="noreferrer">Repositorio ↗</a>}</div></div></article>)}</div></section>;
+}
+
+function MyProjectView({ notify }: { notify: (message: string) => void }) {
+  const [projects, setProjects] = useState<MyProject[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    getMyProjects()
+      .then(setProjects)
+      .catch((error) => notify(error instanceof Error ? error.message : "No se pudo cargar tu proyecto"))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <section className="page">
+      <PageHeader
+        eyebrow="MI ESPACIO"
+        title="Mi proyecto"
+        description="Aquí puedes ver tu proyecto y las opiniones de los jurados."
+      />
+      {loading ? <div className="empty"><p>Cargando tu proyecto...</p></div> : projects.length === 0 ? (
+        <div className="friendly-empty">
+          <span className="friendly-emoji">✦</span>
+          <h2>Aún no tienes un proyecto</h2>
+          <p>Ve a Eventos y crea tu proyecto. Cuando los jurados lo revisen, aquí verás sus calificaciones.</p>
+        </div>
+      ) : projects.map((project) => (
+        <article className="my-project-card" key={project.id}>
+          <div className="my-project-head">
+            <div>
+              <span className="eyebrow">TU CREACIÓN</span>
+              <h2>{project.title}</h2>
+              <p>{project.description}</p>
+            </div>
+            <span className="project-heart">♡</span>
+          </div>
+          <div className="simple-links">
+            <a href={project.repository_url ?? "#"} target="_blank" rel="noreferrer">Ver repositorio ↗</a>
+            <a href={project.demo_url ?? "#"} target="_blank" rel="noreferrer">Ver demo ↗</a>
+          </div>
+          <div className="feedback-heading">
+            <div><span className="eyebrow">RESULTADOS</span><h3>Así va tu proyecto</h3></div>
+            {project.evaluations.length > 0 && <strong className="big-score">{(project.evaluations.reduce((sum, item) => sum + Number(item.total_score), 0) / project.evaluations.length).toFixed(1)} <small>/ 40</small></strong>}
+          </div>
+          {project.evaluations.length === 0 ? (
+            <div className="pending-feedback"><span>◌</span><div><strong>Estamos esperando a los jurados</strong><p>Cuando alguien califique tu proyecto, podrás ver aquí cada resultado.</p></div></div>
+          ) : (
+            <div className="evaluation-list">
+              {project.evaluations.map((evaluation, index) => (
+                <div className="evaluation-card" key={evaluation.id}>
+                  <div className="evaluation-label"><span>Evaluación {index + 1}</span><strong>{Number(evaluation.total_score).toFixed(1)} <small>/ 40</small></strong></div>
+                  <ScoreBar label="Originalidad" value={Number(evaluation.criterion_one_score)} />
+                  <ScoreBar label="Ejecución" value={Number(evaluation.criterion_two_score)} />
+                  <ScoreBar label="Impacto" value={Number(evaluation.criterion_three_score)} />
+                  <ScoreBar label="Presentación" value={Number(evaluation.criterion_four_score)} />
+                </div>
+              ))}
+            </div>
+          )}
+        </article>
+      ))}
+    </section>
+  );
+}
+
+function ScoreBar({ label, value }: { label: string; value: number }) {
+  return <div className="score-bar-row"><span>{label}</span><div className="score-track"><i style={{ width: `${value * 10}%` }} /></div><strong>{value.toFixed(1)}</strong></div>;
+}
+
+function ScoreView({ notify }: { notify: (message: string) => void }) {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [selected, setSelected] = useState<Project | null>(null);
+  const [scores, setScores] = useState([8, 8, 8, 8]);
+  useEffect(() => { getProjects().then(setProjects).catch((error) => notify(error.message)); }, []);
+  const total = useMemo(() => scores.reduce((sum, score) => sum + Number(score || 0), 0), [scores]);
+  const submit = async (event: FormEvent) => { event.preventDefault(); if (!selected) return; try { await evaluateProject(selected.id, { criterion_one_score: scores[0], criterion_two_score: scores[1], criterion_three_score: scores[2], criterion_four_score: scores[3] }); notify("Evaluación guardada"); setSelected(null); } catch (error) { notify(error instanceof Error ? error.message : "No se pudo guardar"); } };
+  return <section className="page"><PageHeader eyebrow="CRITERIO & IMPACTO" title="Evaluar proyectos" description="Tu mirada puede convertir una buena idea en la próxima gran historia." />{selected ? <form className="score-form" onSubmit={submit}><button type="button" className="back-button" onClick={() => setSelected(null)}>← Volver a proyectos</button><h2>{selected.title}</h2><p>{selected.description}</p>{["Originalidad", "Ejecución", "Impacto", "Presentación"].map((label, index) => <label key={label} className="score-row"><span>{label}<small>Califica de 0 a 10</small></span><input type="number" min="0" max="10" step="0.1" value={scores[index]} onChange={(event) => setScores(scores.map((score, i) => i === index ? Number(event.target.value) : score))} /></label>)}<div className="score-total"><span>Puntaje total</span><strong>{total.toFixed(2)} <small>/ 40</small></strong></div><button className="primary-button wide">Guardar evaluación →</button></form> : <div className="score-project-list">{projects.length === 0 ? <Empty text="No hay proyectos pendientes." /> : projects.map((project, index) => <button className="score-project" key={project.id} onClick={() => setSelected(project)}><span className="rank">{String(index + 1).padStart(2, "0")}</span><span><strong>{project.title}</strong><small>{project.description}</small></span><span className="arrow">→</span></button>)}</div>}</section>;
+}
+
+function PageHeader({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) { return <div className="page-header"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p className="muted">{description}</p></div>{action}</div>; }
+function Empty({ text }: { text: string }) { return <div className="empty"><span>◌</span><p>{text}</p></div>; }
+
+export default App;
