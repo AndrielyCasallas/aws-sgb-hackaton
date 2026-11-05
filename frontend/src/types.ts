@@ -46,6 +46,7 @@ export interface MyProject extends Project {
 
 export interface Winner {
   category: string;
+  emoji: string;
   description: string;
   score: string | null;
   project: Project | null;

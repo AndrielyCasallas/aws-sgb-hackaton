@@ -44,23 +44,23 @@ Se entrega al proyecto con el mayor promedio de puntaje total.
 * 1 Gorra negra
 * Stickers Kiro
 
-### 🥈 Juego más creativo
+### ✨ Juego más creativo
 Se entrega al proyecto con el mayor promedio en **Creatividad e innovación**.
 * 1 Gorra negra
 * 1 Cartuchera
 * Stickers AWS/Kiro
 
-### 🥉 Mejor experiencia de juego
+### 🎮 Mejor experiencia de juego
 Se entrega al proyecto con el mayor promedio en **Jugabilidad y diversión**.
 * 1 Desk Mat
 * 1 Fidget cube
 * Stickers
 
-### 🌟 Mejor diseño
+### 🎨 Mejor diseño
 Se entrega al proyecto con el mayor promedio en **Diseño y estética**.
 * 1 cartuchera.
 
-### 🌟 Mejor ejecución técnica y web
+### ⚙️ Mejor ejecución técnica y web
 Se entrega al proyecto con el mayor promedio en **Ejecución técnica y web**.
 
 ### 🎁 Premio sorpresa

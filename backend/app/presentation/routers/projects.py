@@ -21,26 +21,31 @@ router = APIRouter(
 
 WINNER_CATEGORIES = (
     (
+        "🏆",
         "Mejor videojuego",
         "Premio principal: mejor resultado integral.",
         Evaluation.total_score,
     ),
     (
+        "✨",
         "Juego más creativo",
         "La idea y las mecánicas más originales.",
         Evaluation.criterion_two_score,
     ),
     (
+        "🎮",
         "Mejor experiencia de juego",
         "La propuesta más entretenida y disfrutable.",
         Evaluation.criterion_one_score,
     ),
     (
+        "🎨",
         "Mejor diseño",
         "La propuesta visual más coherente y atractiva.",
         Evaluation.criterion_three_score,
     ),
     (
+        "⚙️",
         "Mejor ejecución técnica y web",
         "El juego que mejor funciona en el navegador.",
         Evaluation.criterion_four_score,
@@ -70,7 +75,7 @@ async def list_winners(
 ) -> list[WinnerResponse]:
     winners: list[WinnerResponse] = []
     awarded_project_ids: set[str] = set()
-    for category, description, score_field in WINNER_CATEGORIES:
+    for emoji, category, description, score_field in WINNER_CATEGORIES:
         query = (
             select(Project, func.avg(score_field).label("score"))
             .join(Evaluation, Evaluation.project_id == Project.id)
@@ -87,6 +92,7 @@ async def list_winners(
         winners.append(
             WinnerResponse(
                 category=category,
+                emoji=emoji,
                 description=description,
                 score=winner.score if winner else None,
                 project=winner.Project if winner else None,

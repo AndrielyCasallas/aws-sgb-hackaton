@@ -310,7 +310,7 @@ function WinnersView({ notify }: { notify: (message: string) => void }) {
         <div className="winner-grid">
           {winners.map((winner) => (
             <article className="winner-card" key={winner.category}>
-              <span className="winner-trophy">🏆</span>
+              <span className="winner-trophy">{winner.emoji}</span>
               <span className="eyebrow">{winner.category}</span>
               <h2>{winner.project?.title ?? "Sin ganador todavía"}</h2>
               <p>{winner.project ? winner.description : "Se necesita al menos una evaluación para definir esta categoría."}</p>
