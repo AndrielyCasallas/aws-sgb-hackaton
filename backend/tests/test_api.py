@@ -312,3 +312,62 @@ async def test_participant_can_see_own_project_evaluations_only(client):
     )
     assert own_evaluations.status_code == 200
     assert own_evaluations.json()[0]["total_score"] == "34.00"
+
+
+@pytest.mark.asyncio
+async def test_only_admin_can_read_winners_by_category(client):
+    admin_token = await create_user(client, UserRole.admin, "winners-admin@example.com")
+    event_response = await client.post(
+        "/api/v1/events",
+        headers={"Authorization": "Bearer " + admin_token},
+        json={
+            "name": "Winners Jam",
+            "slug": "winners-jam",
+            "start_date": "2026-12-01T10:00:00",
+            "end_date": "2026-12-03T18:00:00",
+        },
+    )
+    participant_token = await create_user(client, UserRole.participant, "winners-owner@example.com")
+    project_response = await client.post(
+        "/api/v1/projects",
+        headers={"Authorization": "Bearer " + participant_token},
+        json={
+            "event_id": event_response.json()["id"],
+            "title": "Winning Game",
+            "description": "A category winner",
+            "repository_url": "https://github.com/example/winner",
+            "demo_url": "https://example.com/winner",
+        },
+    )
+    jury_token = await create_user(client, UserRole.jury, "winners-jury@example.com")
+    evaluation = await client.post(
+        f"/api/v1/projects/{project_response.json()['id']}/evaluations",
+        headers={"Authorization": "Bearer " + jury_token},
+        json={
+            "criterion_one_score": 9,
+            "criterion_two_score": 8,
+            "criterion_three_score": 10,
+            "criterion_four_score": 7,
+        },
+    )
+    assert evaluation.status_code == 201
+
+    forbidden = await client.get(
+        "/api/v1/projects/winners",
+        headers={"Authorization": "Bearer " + participant_token},
+    )
+    assert forbidden.status_code == 403
+
+    winners = await client.get(
+        "/api/v1/projects/winners",
+        headers={"Authorization": "Bearer " + admin_token},
+    )
+    assert winners.status_code == 200
+    assert {winner["category"] for winner in winners.json()} == {
+        "Mejor videojuego",
+        "Juego más creativo",
+        "Mejor experiencia de juego",
+        "Mejor diseño",
+        "Mejor ejecución técnica y web",
+    }
+    assert winners.json()[0]["project"]["title"] == "Winning Game"

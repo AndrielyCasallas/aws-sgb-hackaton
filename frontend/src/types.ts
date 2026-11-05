@@ -44,6 +44,13 @@ export interface MyProject extends Project {
   evaluations: Evaluation[];
 }
 
+export interface Winner {
+  category: string;
+  description: string;
+  score: string | null;
+  project: Project | null;
+}
+
 export interface TokenResponse {
   access_token: string;
   token_type: string;

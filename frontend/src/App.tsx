@@ -8,6 +8,7 @@ import {
   getEvents,
   getMyProjects,
   getProjects,
+  getWinners,
   getStoredUser,
   getToken,
   login,
@@ -15,9 +16,9 @@ import {
   setSession,
   userFromToken,
 } from "./api";
-import type { Event, MyProject, Project, Role, User } from "./types";
+import type { Event, MyProject, Project, Role, User, Winner } from "./types";
 
-type View = "overview" | "events" | "projects" | "score" | "my-project";
+type View = "overview" | "events" | "projects" | "score" | "my-project" | "winners" | "rules";
 
 const roleLabels: Record<Role, string> = {
   participant: "Participante",
@@ -75,6 +76,8 @@ function App() {
         {view === "projects" && <ProjectsView user={user} notify={notify} />}
         {view === "my-project" && <MyProjectView notify={notify} />}
         {view === "score" && <ScoreView notify={notify} />}
+        {view === "winners" && <WinnersView notify={notify} />}
+        {view === "rules" && <RulesView />}
       </main>
       {toast && <div className="toast">{toast}</div>}
     </div>
@@ -141,6 +144,8 @@ function Sidebar({ user, view, setView, logout }: { user: User; view: View; setV
     { id: "projects", label: "Proyectos", icon: "▦", roles: ["jury", "admin"] },
     { id: "my-project", label: "Mi proyecto", icon: "♡", roles: ["participant"] },
     { id: "score", label: "Calificar", icon: "✦", roles: ["jury", "admin"] },
+    { id: "winners", label: "Ganadores", icon: "🏆", roles: ["admin"] },
+    { id: "rules", label: "Reglas", icon: "ⓘ", roles: ["participant", "jury", "admin"] },
   ];
   return <aside className="sidebar"><div className="brand"><span className="brand-mark">G</span><span>game-jam-AWS-Salle</span></div><div className="workspace-label">NAVEGACIÓN</div><nav aria-label="Navegación principal">{items.filter((item) => item.roles.includes(user.role)).map((item) => <button key={item.id} aria-label={item.label} className={view === item.id ? "nav-item active" : "nav-item"} onClick={() => setView(item.id)}><span aria-hidden="true">{item.icon}</span><b>{item.label}</b></button>)}<button className="nav-item nav-logout" onClick={logout} aria-label="Cerrar sesión"><span aria-hidden="true">↗</span><b>Cerrar sesión</b></button></nav><div className="sidebar-bottom"><div className="user-card"><div className="avatar">{user.name[0]?.toUpperCase()}</div><div><strong>{user.name}</strong><span>{roleLabels[user.role]}</span></div></div><span className="version">GAME JAM · AWS SALLE</span></div></aside>;
 }
@@ -280,7 +285,129 @@ function ScoreView({ notify }: { notify: (message: string) => void }) {
   useEffect(() => { getProjects().then(setProjects).catch((error) => notify(error.message)); }, []);
   const total = useMemo(() => scores.reduce((sum, score) => sum + Number(score || 0), 0), [scores]);
   const submit = async (event: FormEvent) => { event.preventDefault(); if (!selected) return; try { await evaluateProject(selected.id, { criterion_one_score: scores[0], criterion_two_score: scores[1], criterion_three_score: scores[2], criterion_four_score: scores[3] }); notify("Evaluación guardada"); setSelected(null); } catch (error) { notify(error instanceof Error ? error.message : "No se pudo guardar"); } };
-  return <section className="page"><PageHeader eyebrow="CRITERIO & IMPACTO" title="Evaluar proyectos" description="Tu mirada puede convertir una buena idea en la próxima gran historia." />{selected ? <form className="score-form" onSubmit={submit}><button type="button" className="back-button" onClick={() => setSelected(null)}>← Volver a proyectos</button><h2>{selected.title}</h2><p>{selected.description}</p>{["Originalidad", "Ejecución", "Impacto", "Presentación"].map((label, index) => <label key={label} className="score-row"><span>{label}<small>Califica de 0 a 10</small></span><input type="number" min="0" max="10" step="0.1" value={scores[index]} onChange={(event) => setScores(scores.map((score, i) => i === index ? Number(event.target.value) : score))} /></label>)}<div className="score-total"><span>Puntaje total</span><strong>{total.toFixed(2)} <small>/ 40</small></strong></div><button className="primary-button wide">Guardar evaluación →</button></form> : <div className="score-project-list">{projects.length === 0 ? <Empty text="No hay proyectos pendientes." /> : projects.map((project, index) => <button className="score-project" key={project.id} onClick={() => setSelected(project)}><span className="rank">{String(index + 1).padStart(2, "0")}</span><span><strong>{project.title}</strong><small>{project.description}</small></span><span className="arrow">→</span></button>)}</div>}</section>;
+  return <section className="page"><PageHeader eyebrow="CRITERIO & IMPACTO" title="Evaluar proyectos" description="Tu mirada puede convertir una buena idea en la próxima gran historia." />{selected ? <form className="score-form" onSubmit={submit}><button type="button" className="back-button" onClick={() => setSelected(null)}>← Volver a proyectos</button><h2>{selected.title}</h2><p>{selected.description}</p>{["Jugabilidad y diversión", "Creatividad e innovación", "Diseño y estética", "Ejecución técnica y web"].map((label, index) => <label key={label} className="score-row"><span>{label}<small>Califica de 1 a 10</small></span><input type="number" min="1" max="10" step="0.1" value={scores[index]} onChange={(event) => setScores(scores.map((score, i) => i === index ? Number(event.target.value) : score))} /></label>)}<div className="score-total"><span>Puntaje total</span><strong>{total.toFixed(2)} <small>/ 40</small></strong></div><button className="primary-button wide">Guardar evaluación →</button></form> : <div className="score-project-list">{projects.length === 0 ? <Empty text="No hay proyectos pendientes." /> : projects.map((project, index) => <button className="score-project" key={project.id} onClick={() => setSelected(project)}><span className="rank">{String(index + 1).padStart(2, "0")}</span><span><strong>{project.title}</strong><small>{project.description}</small></span><span className="arrow">→</span></button>)}</div>}</section>;
+}
+
+function WinnersView({ notify }: { notify: (message: string) => void }) {
+  const [winners, setWinners] = useState<Winner[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    getWinners()
+      .then(setWinners)
+      .catch((error) => notify(error instanceof Error ? error.message : "No se pudieron cargar los ganadores"))
+      .finally(() => setLoading(false));
+  }, []);
+
+  return (
+    <section className="page">
+      <PageHeader
+        eyebrow="RESULTADOS OFICIALES"
+        title="Ganadores"
+        description="Ranking automático por categoría usando el promedio de las evaluaciones."
+      />
+      {loading ? <div className="empty"><p>Cargando resultados...</p></div> : (
+        <div className="winner-grid">
+          {winners.map((winner) => (
+            <article className="winner-card" key={winner.category}>
+              <span className="winner-trophy">🏆</span>
+              <span className="eyebrow">{winner.category}</span>
+              <h2>{winner.project?.title ?? "Sin ganador todavía"}</h2>
+              <p>{winner.project ? winner.description : "Se necesita al menos una evaluación para definir esta categoría."}</p>
+              {winner.score !== null && <strong className="winner-score">{Number(winner.score).toFixed(2)} <small>/ 40</small></strong>}
+            </article>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function RulesView() {
+  const criteria = [
+    ["01", "Jugabilidad y diversión", "Qué tan entretenido es el juego y qué tan bien responden sus controles."],
+    ["02", "Creatividad e innovación", "Originalidad de la idea, las mecánicas y la forma de resolver el reto."],
+    ["03", "Diseño y estética", "Coherencia visual, dirección artística, interfaz y presentación."],
+    ["04", "Ejecución técnica y web", "Rendimiento, estabilidad y funcionamiento correcto en el navegador."],
+  ];
+  const categories = [
+    ["🏆", "Mejor videojuego", "Mayor promedio del puntaje total.", "Premio principal"],
+    ["✨", "Juego más creativo", "Mayor promedio en creatividad e innovación.", "Premio especial"],
+    ["🎮", "Mejor experiencia de juego", "Mayor promedio en jugabilidad y diversión.", "Premio especial"],
+    ["🎨", "Mejor diseño", "Mayor promedio en diseño y estética.", "Premio especial"],
+    ["⚙️", "Mejor ejecución técnica y web", "Mayor promedio en ejecución técnica y web.", "Premio especial"],
+  ];
+
+  return (
+    <section className="page rules-page">
+      <PageHeader
+        eyebrow="GUÍA DEL EVENTO"
+        title="Reglas y criterios"
+        description="Todo lo que necesitas saber para participar y entender cómo se evaluará tu juego."
+      />
+      <div className="rules-hero">
+        <div>
+          <span className="eyebrow">GAME-JAM-AWS-SALLE</span>
+          <h2>Construye. Juega. Comparte.</h2>
+          <p>Una jam presencial, individual y enfocada en crear experiencias web increíbles.</p>
+        </div>
+        <span className="rules-hero-icon">✦</span>
+      </div>
+
+      <div className="rules-section">
+        <div className="rules-section-heading">
+          <span className="eyebrow">CÓMO FUNCIONA</span>
+          <h2>Reglas principales</h2>
+        </div>
+        <div className="rules-list">
+          <article className="rule-item"><strong>01</strong><div><h3>Participación individual</h3><p>Cada participante crea su propio videojuego desde cero durante el tiempo establecido.</p></div></article>
+          <article className="rule-item"><strong>02</strong><div><h3>Videojuegos web</h3><p>El juego debe funcionar directamente en el navegador mediante tecnologías web.</p></div></article>
+          <article className="rule-item"><strong>03</strong><div><h3>Herramientas libres</h3><p>Puedes usar cualquier framework, motor, librería o herramienta de Inteligencia Artificial.</p></div></article>
+          <article className="rule-item"><strong>04</strong><div><h3>Recursos y créditos</h3><p>Los assets y recursos externos deben tener permisos de uso y aparecer en los créditos.</p></div></article>
+        </div>
+      </div>
+
+      <div className="rules-section">
+        <div className="rules-section-heading">
+          <span className="eyebrow">EVALUACIÓN</span>
+          <h2>¿Cómo se califica?</h2>
+          <p>Cada criterio recibe una nota de <strong>1.0 a 10.0</strong>. El máximo total es de <strong>40 puntos</strong>.</p>
+        </div>
+        <div className="criteria-grid">
+          {criteria.map(([number, title, description]) => (
+            <article className="criterion-card" key={title}>
+              <span className="criterion-number">{number}</span>
+              <h3>{title}</h3>
+              <p>{description}</p>
+              <div className="criterion-scale"><span>1</span><i /><span>10</span></div>
+            </article>
+          ))}
+        </div>
+      </div>
+
+      <div className="rules-section">
+        <div className="rules-section-heading">
+          <span className="eyebrow">RECONOCIMIENTOS</span>
+          <h2>Categorías y premios</h2>
+        </div>
+        <div className="categories-grid">
+          {categories.map(([icon, title, description, label]) => (
+            <article className="category-card" key={title}>
+              <span className="category-icon">{icon}</span>
+              <span className="badge">{label}</span>
+              <h3>{title}</h3>
+              <p>{description}</p>
+            </article>
+          ))}
+        </div>
+      </div>
+
+      <div className="rules-note">
+        <span>ⓘ</span>
+        <p>En caso de empate, se prioriza el proyecto registrado primero y luego su identificador. Los resultados oficiales los publica la organización.</p>
+      </div>
+    </section>
+  );
 }
 
 function PageHeader({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) { return <div className="page-header"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p className="muted">{description}</p></div>{action}</div>; }

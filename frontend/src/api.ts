@@ -1,4 +1,4 @@
-import type { Evaluation, Event, MyProject, Project, TokenResponse, User } from "./types";
+import type { Evaluation, Event, MyProject, Project, TokenResponse, User, Winner } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1";
 const API_KEY = import.meta.env.VITE_API_KEY || "";
@@ -89,6 +89,7 @@ export const getEvents = () => api<Event[]>("/events");
 export const createEvent = (input: Omit<Event, "id">) =>
   api<Event>("/events", { method: "POST", body: JSON.stringify(input) });
 export const getProjects = () => api<Project[]>("/projects");
+export const getWinners = () => api<Winner[]>("/projects/winners");
 export const getMyProjects = async () => {
   const projects = await api<Project[]>("/projects/mine");
   return Promise.all(

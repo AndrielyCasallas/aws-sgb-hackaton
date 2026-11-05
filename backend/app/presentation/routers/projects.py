@@ -2,11 +2,12 @@ from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.dto.evaluation import EvaluationCreate, EvaluationResponse
 from app.application.dto.project import ProjectCreate, ProjectResponse
+from app.application.dto.winner import WinnerResponse
 from app.core.database import get_session
 from app.core.dependencies import get_current_user, require_roles
 from app.core.security import require_api_key
@@ -16,6 +17,34 @@ router = APIRouter(
     prefix="/projects",
     tags=["projects"],
     dependencies=[Depends(require_api_key)],
+)
+
+WINNER_CATEGORIES = (
+    (
+        "Mejor videojuego",
+        "Premio principal: mejor resultado integral.",
+        Evaluation.total_score,
+    ),
+    (
+        "Juego más creativo",
+        "La idea y las mecánicas más originales.",
+        Evaluation.criterion_two_score,
+    ),
+    (
+        "Mejor experiencia de juego",
+        "La propuesta más entretenida y disfrutable.",
+        Evaluation.criterion_one_score,
+    ),
+    (
+        "Mejor diseño",
+        "La propuesta visual más coherente y atractiva.",
+        Evaluation.criterion_three_score,
+    ),
+    (
+        "Mejor ejecución técnica y web",
+        "El juego que mejor funciona en el navegador.",
+        Evaluation.criterion_four_score,
+    ),
 )
 
 
@@ -29,6 +58,35 @@ async def list_projects(
 ) -> list[Project]:
     result = await session.execute(select(Project).order_by(Project.created_at.desc()))
     return list(result.scalars().all())
+
+
+@router.get(
+    "/winners",
+    response_model=list[WinnerResponse],
+    dependencies=[Depends(require_roles(UserRole.admin))],
+)
+async def list_winners(
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> list[WinnerResponse]:
+    winners: list[WinnerResponse] = []
+    for category, description, score_field in WINNER_CATEGORIES:
+        result = await session.execute(
+            select(Project, func.avg(score_field).label("score"))
+            .join(Evaluation, Evaluation.project_id == Project.id)
+            .group_by(Project.id)
+            .order_by(func.avg(score_field).desc(), Project.created_at.asc(), Project.id.asc())
+            .limit(1)
+        )
+        winner = result.first()
+        winners.append(
+            WinnerResponse(
+                category=category,
+                description=description,
+                score=winner.score if winner else None,
+                project=winner.Project if winner else None,
+            )
+        )
+    return winners
 
 
 @router.get("/mine", response_model=list[ProjectResponse])

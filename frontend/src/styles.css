@@ -12,6 +12,57 @@
     background: #0b121d;
   }
 
+  .winner-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rules-hero {
+    align-items: flex-start;
+    margin-bottom: 32px;
+    padding: 22px 18px;
+  }
+
+  .rules-hero h2 {
+    font-size: 24px;
+  }
+
+  .rules-hero-icon {
+    font-size: 42px;
+  }
+
+  .rules-section {
+    margin-top: 32px;
+  }
+
+  .rules-section-heading h2 {
+    font-size: 22px;
+  }
+
+  .criteria-grid,
+  .categories-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .criterion-card,
+  .category-card {
+    padding: 18px;
+  }
+
+  .rule-item {
+    gap: 13px;
+    padding: 16px;
+  }
+
+  .criteria-grid,
+  .categories-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .rules-hero {
+    margin-bottom: 32px;
+  }
+
   .app-shell {
     display: block;
   }
@@ -405,6 +456,218 @@
   margin: -4px 0 16px;
   color: var(--muted);
   font-size: 13px;
+}
+
+.winner-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.winner-card {
+  min-height: 220px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: linear-gradient(145deg, #1a2a3e, var(--panel));
+}
+
+.winner-trophy {
+  display: block;
+  margin-bottom: 20px;
+  font-size: 30px;
+}
+
+.winner-card h2 {
+  margin: 10px 0 8px;
+  color: #fff;
+  font: 600 22px "Space Grotesk";
+}
+
+.winner-card p {
+  min-height: 40px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.winner-score {
+  display: block;
+  margin-top: 20px;
+  color: var(--lime);
+  font: 600 26px "Space Grotesk";
+}
+
+.winner-score small {
+  color: var(--muted);
+  font: 11px "DM Mono";
+}
+
+.rules-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 48px;
+  padding: 28px 30px;
+  border: 1px solid #3b5572;
+  border-radius: 16px;
+  background: linear-gradient(120deg, #203b5a, #172638);
+}
+
+.rules-hero h2 {
+  margin: 10px 0 8px;
+  color: #fff;
+  font: 600 30px "Space Grotesk";
+}
+
+.rules-hero p,
+.rules-section-heading > p {
+  max-width: 620px;
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.rules-hero-icon {
+  color: var(--lime);
+  font-size: 64px;
+}
+
+.rules-section {
+  margin-top: 42px;
+}
+
+.rules-section-heading h2 {
+  margin: 9px 0 8px;
+  color: #fff;
+  font: 600 25px "Space Grotesk";
+}
+
+.rules-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.rule-item {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.rule-item > strong {
+  color: var(--lime);
+  font: 15px "DM Mono";
+}
+
+.rule-item h3,
+.criterion-card h3,
+.category-card h3 {
+  margin: 0 0 7px;
+  color: #fff;
+  font: 600 17px "Space Grotesk";
+}
+
+.rule-item p,
+.criterion-card p,
+.category-card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.criteria-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.criterion-card,
+.category-card {
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.criterion-number {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 28px;
+  margin-bottom: 18px;
+  border-radius: 7px;
+  background: #2a405d;
+  color: var(--blue);
+  font: 11px "DM Mono";
+}
+
+.criterion-scale {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 20px;
+  color: var(--muted);
+  font: 10px "DM Mono";
+}
+
+.criterion-scale i {
+  display: block;
+  flex: 1;
+  height: 6px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, #587ba7, var(--lime));
+}
+
+.categories-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 20px;
+}
+
+.category-icon {
+  display: block;
+  margin-bottom: 18px;
+  font-size: 28px;
+}
+
+.category-card .badge {
+  margin: 0 0 12px;
+}
+
+.category-card h3 {
+  font-size: 18px;
+}
+
+.rules-note {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  margin-top: 30px;
+  padding: 16px 18px;
+  border: 1px solid #405b78;
+  border-radius: 10px;
+  background: #18283a;
+  color: var(--muted);
+}
+
+.rules-note > span {
+  color: var(--blue);
+  font-size: 18px;
+}
+
+.rules-note p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .sidebar-bottom .version {
