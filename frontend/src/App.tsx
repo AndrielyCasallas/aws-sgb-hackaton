@@ -4,9 +4,13 @@ import {
   clearSession,
   createEvent,
   createProject,
+  deleteEvent,
   evaluateProject,
-  getEvents,
+  getMyAssignment,
+  joinEvent,
   getMyProjects,
+  getAdminEvents,
+  getEvents,
   getProjects,
   getWinners,
   getStoredUser,
@@ -14,9 +18,11 @@ import {
   login,
   register,
   setSession,
+  setEventStatus,
+  uploadTopics,
   userFromToken,
 } from "./api";
-import type { Event, MyProject, Project, Role, User, Winner } from "./types";
+import type { Assignment, Event, MyProject, Project, Role, User, Winner } from "./types";
 
 type View = "overview" | "events" | "projects" | "score" | "my-project" | "winners" | "rules";
 
@@ -25,7 +31,6 @@ const roleLabels: Record<Role, string> = {
   jury: "Jurado",
   admin: "Administrador",
 };
-
 function App() {
   const [user, setUser] = useState<User | null>(() => {
     const storedUser = getStoredUser();
@@ -71,6 +76,7 @@ function App() {
             <span className="topbar-profile-text">Salir</span>
           </button>
         </header>
+        <TopicHeader user={user} />
         {view === "overview" && <Overview user={user} setView={setView} />}
         {view === "events" && <EventsView user={user} notify={notify} />}
         {view === "projects" && <ProjectsView user={user} notify={notify} />}
@@ -80,6 +86,42 @@ function App() {
         {view === "rules" && <RulesView />}
       </main>
       {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}
+
+function TopicHeader({ user }: { user: User }) {
+  const [assignment, setAssignment] = useState<Assignment | null>(null);
+
+  useEffect(() => {
+    if (user.role !== "participant") return;
+    const loadAssignment = async () => {
+      try {
+        const events = await getEvents();
+        const currentEvent = events.find((event) => event.is_active) ?? events[0];
+        setAssignment(currentEvent ? await getMyAssignment(currentEvent.id) : null);
+      } catch {
+        setAssignment(null);
+      }
+    };
+    const refresh = () => void loadAssignment();
+    void loadAssignment();
+    window.addEventListener("assignment-updated", refresh);
+    return () => window.removeEventListener("assignment-updated", refresh);
+  }, [user.role]);
+
+  if (user.role !== "participant" || !assignment) return null;
+
+  return (
+    <div className="assigned-topic-global">
+      <div className="assigned-topic-global-inner">
+        <div>
+          <span className="eyebrow">TEMÁTICA OBLIGATORIA DE TU NIVEL</span>
+          <h2>{assignment.topic.name}</h2>
+          <p>{assignment.topic.description || "Construye tu mecánica alrededor de este concepto técnico."}</p>
+        </div>
+        <span className="assigned-topic-icon" aria-hidden="true">✦</span>
+      </div>
     </div>
   );
 }
@@ -169,17 +211,33 @@ function EventsView({ user, notify }: { user: User; notify: (message: string) =>
   const [events, setEvents] = useState<Event[]>([]);
   const [showForm, setShowForm] = useState(user.role === "admin");
   const [showProjectForm, setShowProjectForm] = useState(user.role === "participant");
-  const load = () => getEvents().then(setEvents).catch((error) => notify(error.message));
+  const [assignment, setAssignment] = useState<Assignment | null>(null);
+  const [hasProject, setHasProject] = useState(false);
+  const [topicsFile, setTopicsFile] = useState<File | null>(null);
+  const [accessCode, setAccessCode] = useState("");
+  const [joinedEventId, setJoinedEventId] = useState<string | null>(null);
+  const load = () => (user.role === "admin" ? getAdminEvents() : getEvents()).then(setEvents).catch((error) => notify(error.message));
   useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    const eventForParticipant = joinedEventId
+      ? events.find((event) => event.id === joinedEventId)
+      : events[0];
+    if (user.role === "participant" && eventForParticipant) {
+      getMyAssignment(eventForParticipant.id).then(setAssignment).catch(() => setAssignment(null));
+      getMyProjects().then((projects) => setHasProject(projects.length > 0)).catch(() => undefined);
+    }
+  }, [events, joinedEventId, user.role]);
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
     try {
-      await createEvent({ name: String(data.get("name")), slug: String(data.get("slug")), description: String(data.get("description") || ""), start_date: `${data.get("start_date")}T10:00:00`, end_date: `${data.get("end_date")}T18:00:00`, is_active: true });
+      await createEvent({ name: String(data.get("name")), slug: String(data.get("slug")), description: String(data.get("description") || ""), start_date: String(data.get("start_date")), end_date: String(data.get("end_date")), is_active: true });
       notify("Evento creado correctamente"); setShowForm(false); load();
     } catch (error) { notify(error instanceof Error ? error.message : "No se pudo crear"); }
   };
-  const currentEvent = events.find((event) => event.is_active) ?? events[0] ?? null;
+  const currentEvent = (joinedEventId
+    ? events.find((event) => event.id === joinedEventId)
+    : events.find((event) => event.is_active) ?? events[0]) ?? null;
   const createProjectFromForm = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!currentEvent) {
@@ -192,17 +250,62 @@ function EventsView({ user, notify }: { user: User; notify: (message: string) =>
         event_id: currentEvent.id,
         title: String(data.get("title")),
         description: String(data.get("description")),
-        repository_url: String(data.get("repository_url")),
+        repository_url: data.get("repository_url") ? String(data.get("repository_url")) : undefined,
         demo_url: String(data.get("demo_url")),
       });
       notify("Proyecto creado correctamente");
       setShowProjectForm(false);
+      setHasProject(true);
     } catch (error) {
       notify(error instanceof Error ? error.message : "No se pudo crear el proyecto");
     }
   };
+  const importTopics = async () => {
+    if (!currentEvent || !topicsFile) {
+      notify("Selecciona un evento y un archivo de temáticas.");
+      return;
+    }
+    try {
+      const content = await topicsFile.text();
+      const parsed: unknown = topicsFile.name.toLowerCase().endsWith(".txt")
+        ? content.split(/\r?\n/).filter(Boolean).map((line) => {
+            const [name, slug, description = ""] = line.split("|").map((part) => part.trim());
+            return { name, slug, description };
+          })
+        : JSON.parse(content);
+      const topics = Array.isArray(parsed)
+        ? parsed
+        : parsed && typeof parsed === "object" && "topics" in parsed
+          ? (parsed as { topics: unknown }).topics
+          : null;
+      if (!Array.isArray(topics) || topics.some((topic) => !topic || typeof topic !== "object" || typeof (topic as { name?: unknown }).name !== "string" || typeof (topic as { slug?: unknown }).slug !== "string")) {
+        throw new Error("Formato inválido. Usa JSON con una lista o TXT con nombre|slug|descripción.");
+      }
+      await uploadTopics(currentEvent.id, topics as Array<{ name: string; slug: string; description?: string }>);
+      notify(`${topics.length} temáticas cargadas correctamente.`);
+      setTopicsFile(null);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudieron cargar las temáticas.");
+    }
+  };
+  const join = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    try {
+      const result = await joinEvent(accessCode.trim());
+      setEvents((current) => current.some((item) => item.id === result.event.id)
+        ? current
+        : [...current, result.event]);
+      setJoinedEventId(result.event.id);
+      setAssignment(result.assignment);
+      setAccessCode("");
+      window.dispatchEvent(new Event("assignment-updated"));
+      notify(`Te uniste a ${result.event.name}. Temática asignada: ${result.assignment.topic.name}`);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "No se pudo unir al evento.");
+    }
+  };
   const visibleEvents = user.role === "admin" ? events : currentEvent ? [currentEvent] : [];
-  return <section className="page"><PageHeader eyebrow="EVENTO ACTUAL" title={currentEvent?.name ?? "Evento"} description="Este es el único evento disponible para esta edición." action={<div className="header-actions">{(user.role === "participant" || user.role === "admin") && <button className="primary-button secondary-button" onClick={() => setShowProjectForm(!showProjectForm)}>+ Crear proyecto</button>}{user.role === "admin" && <button className="primary-button" onClick={() => setShowForm(!showForm)}>+ Nuevo evento</button>}</div>} />{showProjectForm && (user.role === "participant" || user.role === "admin") && <form className="project-create-form" onSubmit={createProjectFromForm}><h3>Nuevo proyecto</h3>{currentEvent && <p className="selected-event">Participando en: <strong>{currentEvent.name}</strong></p>}<div className="form-grid"><input name="title" required maxLength={150} placeholder="Título del proyecto" /><textarea name="description" required placeholder="Describe tu idea" /><input name="repository_url" type="url" required placeholder="URL del repositorio" /><input name="demo_url" type="url" required placeholder="URL de la demo" /></div><button className="primary-button" disabled={!currentEvent}>Guardar proyecto</button></form>}{showForm && user.role === "admin" && <form className="inline-form" onSubmit={submit}><input name="name" required placeholder="Nombre del evento" /><input name="slug" required placeholder="slug-del-evento" /><input name="start_date" required type="date" /><input name="end_date" required type="date" /><input name="description" placeholder="Descripción breve" /><button className="primary-button">Crear evento</button></form>}<div className="event-list">{visibleEvents.length === 0 ? <Empty text="No hay un evento activo disponible." /> : visibleEvents.map((event) => <article className="event-card" key={event.id}><div className="date-block"><strong>{new Date(event.start_date).toLocaleDateString("es", { day: "2-digit" })}</strong><span>{new Date(event.start_date).toLocaleDateString("es", { month: "short" }).toUpperCase()}</span></div><div className="event-info"><div className="event-title-row"><h3>{event.name}</h3><span className={event.is_active ? "badge green" : "badge"}>{event.is_active ? "Activo" : "Cerrado"}</span></div><p>{event.description || "Un nuevo espacio para construir ideas extraordinarias."}</p><small>{new Date(event.start_date).toLocaleDateString("es")} — {new Date(event.end_date).toLocaleDateString("es")}</small></div><span className="arrow">→</span></article>)}</div></section>;
+  return <section className="page"><PageHeader eyebrow="EVENTO ACTUAL" title={currentEvent?.name ?? "Evento"} description="Únete con el código que te entregue la organización." action={<div className="header-actions">{user.role === "admin" && <button className="primary-button" onClick={() => setShowForm(!showForm)}>+ Nuevo evento</button>}</div>} />{user.role === "participant" && !assignment && <form className="inline-form" onSubmit={join}><input value={accessCode} onChange={(event) => setAccessCode(event.target.value)} required placeholder="Código del evento" /><button className="primary-button">Unirme y recibir temática</button></form>}{assignment && currentEvent && <div className="project-create-form"><p className="eyebrow">TU PARTICIPACIÓN</p><h2>{currentEvent.name}</h2><p>{currentEvent.description || "Game Jam en curso"}</p><div className="selected-event"><strong>Tu temática asignada</strong><h3>{assignment.topic.name}</h3><p>{assignment.topic.description || "Desarrolla tu nivel alrededor de este concepto técnico."}</p></div>{!hasProject && <button className="primary-button" onClick={() => setShowProjectForm(!showProjectForm)}>{showProjectForm ? "Cerrar formulario" : "Crear mi proyecto"}</button>}</div>}{user.role === "admin" && currentEvent && <div className="project-create-form"><h3>Cargar temáticas para {currentEvent.name}</h3><p className="selected-event">Código de acceso para mostrar en el evento: <strong>{currentEvent.access_code ?? "Disponible en la administración"}</strong></p><p className="muted">JSON: una lista de objetos <code>name</code>, <code>slug</code> y <code>description</code>. TXT: <code>nombre|slug|descripción</code>, una temática por línea.</p><div className="form-grid"><input type="file" accept=".json,.txt,application/json,text/plain" onChange={(event) => setTopicsFile(event.target.files?.[0] ?? null)} /><button className="primary-button" type="button" disabled={!topicsFile} onClick={importTopics}>Cargar temáticas</button></div></div>}{user.role === "participant" && !assignment && <div className="selected-event">Ingresa el código del evento para recibir tu temática automáticamente.</div>}{showProjectForm && (user.role === "participant" || user.role === "admin") && <form className="project-create-form" onSubmit={createProjectFromForm}><h3>Nuevo proyecto</h3>{currentEvent && <p className="selected-event">Participando en: <strong>{currentEvent.name}</strong></p>}<div className="form-grid"><input name="title" required maxLength={150} placeholder="Título del proyecto" /><textarea name="description" required placeholder="Describe tu idea" /><input name="repository_url" type="url" placeholder="URL del repositorio (opcional)" /><input name="demo_url" type="url" required placeholder="URL pública de Itch.io" /></div><button className="primary-button" disabled={!currentEvent}>Guardar proyecto</button></form>}{showForm && user.role === "admin" && <form className="inline-form" onSubmit={submit}><input name="name" required placeholder="Nombre del evento" /><input name="slug" required placeholder="slug-del-evento" /><input name="start_date" required type="datetime-local" /><input name="end_date" required type="datetime-local" /><input name="description" placeholder="Descripción breve" /><button className="primary-button">Crear evento</button></form>}<div className="event-list">{visibleEvents.length === 0 ? <Empty text="No hay un evento activo disponible." /> : visibleEvents.map((event) => <article className="event-card" key={event.id}><div className="date-block"><strong>{new Date(event.start_date).toLocaleDateString("es", { day: "2-digit" })}</strong><span>{new Date(event.start_date).toLocaleDateString("es", { month: "short" }).toUpperCase()}</span></div><div className="event-info"><div className="event-title-row"><h3>{event.name}</h3><span className={event.is_active ? "badge green" : "badge"}>{event.is_active ? "Activo" : "Cerrado"}</span></div><p>{event.description || "Un nuevo espacio para construir ideas extraordinarias."}</p><small>{new Date(event.start_date).toLocaleString("es")} — {new Date(event.end_date).toLocaleString("es")}</small>{user.role === "admin" && <div className="header-actions"><button className="text-button" onClick={() => setEventStatus(event.id, !event.is_active).then(load).catch((error) => notify(error.message))}>{event.is_active ? "Desactivar" : "Activar"}</button><button className="text-button" onClick={() => { if (window.confirm("¿Eliminar este evento?")) deleteEvent(event.id).then(load).catch((error) => notify(error.message)); }}>Eliminar</button></div>}</div><span className="arrow">→</span></article>)}</div></section>;
 }
 
 function ProjectsView({ user, notify }: { user: User; notify: (message: string) => void }) {
@@ -251,7 +354,7 @@ function MyProjectView({ notify }: { notify: (message: string) => void }) {
           </div>
           <div className="feedback-heading">
             <div><span className="eyebrow">RESULTADOS</span><h3>Así va tu proyecto</h3></div>
-            {project.evaluations.length > 0 && <strong className="big-score">{(project.evaluations.reduce((sum, item) => sum + Number(item.total_score), 0) / project.evaluations.length).toFixed(1)} <small>/ 40</small></strong>}
+            {project.evaluations.length > 0 && <strong className="big-score">{(project.evaluations.reduce((sum, item) => sum + Number(item.total_score), 0) / project.evaluations.length).toFixed(1)} <small>/ 5</small></strong>}
           </div>
           {project.evaluations.length === 0 ? (
             <div className="pending-feedback"><span>◌</span><div><strong>Estamos esperando a los jurados</strong><p>Cuando alguien califique tu proyecto, podrás ver aquí cada resultado.</p></div></div>
@@ -259,11 +362,11 @@ function MyProjectView({ notify }: { notify: (message: string) => void }) {
             <div className="evaluation-list">
               {project.evaluations.map((evaluation, index) => (
                 <div className="evaluation-card" key={evaluation.id}>
-                  <div className="evaluation-label"><span>Evaluación {index + 1}</span><strong>{Number(evaluation.total_score).toFixed(1)} <small>/ 40</small></strong></div>
-                  <ScoreBar label="Originalidad" value={Number(evaluation.criterion_one_score)} />
-                  <ScoreBar label="Ejecución" value={Number(evaluation.criterion_two_score)} />
-                  <ScoreBar label="Impacto" value={Number(evaluation.criterion_three_score)} />
-                  <ScoreBar label="Presentación" value={Number(evaluation.criterion_four_score)} />
+                  <div className="evaluation-label"><span>Evaluación {index + 1}</span><strong>{Number(evaluation.total_score).toFixed(1)} <small>/ 5</small></strong></div>
+                  <ScoreBar label="Investigación y enfoque técnico (30%)" value={Number(evaluation.criterion_one_score)} />
+                  <ScoreBar label="Traducción mecánica (30%)" value={Number(evaluation.criterion_two_score)} />
+                  <ScoreBar label="Jugabilidad y experiencia web (25%)" value={Number(evaluation.criterion_three_score)} />
+                  <ScoreBar label="Presentación flash (15%)" value={Number(evaluation.criterion_four_score)} />
                 </div>
               ))}
             </div>
@@ -275,17 +378,17 @@ function MyProjectView({ notify }: { notify: (message: string) => void }) {
 }
 
 function ScoreBar({ label, value }: { label: string; value: number }) {
-  return <div className="score-bar-row"><span>{label}</span><div className="score-track"><i style={{ width: `${value * 10}%` }} /></div><strong>{value.toFixed(1)}</strong></div>;
+  return <div className="score-bar-row"><span>{label}</span><div className="score-track"><i style={{ width: `${value * 20}%` }} /></div><strong>{value.toFixed(1)}</strong></div>;
 }
 
 function ScoreView({ notify }: { notify: (message: string) => void }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [selected, setSelected] = useState<Project | null>(null);
-  const [scores, setScores] = useState([8, 8, 8, 8]);
+  const [scores, setScores] = useState([5, 5, 5, 5]);
   useEffect(() => { getProjects().then(setProjects).catch((error) => notify(error.message)); }, []);
-  const total = useMemo(() => scores.reduce((sum, score) => sum + Number(score || 0), 0), [scores]);
+  const total = useMemo(() => scores[0] * 0.3 + scores[1] * 0.3 + scores[2] * 0.25 + scores[3] * 0.15, [scores]);
   const submit = async (event: FormEvent) => { event.preventDefault(); if (!selected) return; try { await evaluateProject(selected.id, { criterion_one_score: scores[0], criterion_two_score: scores[1], criterion_three_score: scores[2], criterion_four_score: scores[3] }); notify("Evaluación guardada"); setSelected(null); } catch (error) { notify(error instanceof Error ? error.message : "No se pudo guardar"); } };
-  return <section className="page"><PageHeader eyebrow="CRITERIO & IMPACTO" title="Evaluar proyectos" description="Tu mirada puede convertir una buena idea en la próxima gran historia." />{selected ? <form className="score-form" onSubmit={submit}><button type="button" className="back-button" onClick={() => setSelected(null)}>← Volver a proyectos</button><h2>{selected.title}</h2><p>{selected.description}</p>{["Jugabilidad y diversión", "Creatividad e innovación", "Diseño y estética", "Ejecución técnica y web"].map((label, index) => <label key={label} className="score-row"><span>{label}<small>Califica de 1 a 10</small></span><input type="number" min="1" max="10" step="0.1" value={scores[index]} onChange={(event) => setScores(scores.map((score, i) => i === index ? Number(event.target.value) : score))} /></label>)}<div className="score-total"><span>Puntaje total</span><strong>{total.toFixed(2)} <small>/ 40</small></strong></div><button className="primary-button wide">Guardar evaluación →</button></form> : <div className="score-project-list">{projects.length === 0 ? <Empty text="No hay proyectos pendientes." /> : projects.map((project, index) => <button className="score-project" key={project.id} onClick={() => setSelected(project)}><span className="rank">{String(index + 1).padStart(2, "0")}</span><span><strong>{project.title}</strong><small>{project.description}</small></span><span className="arrow">→</span></button>)}</div>}</section>;
+  return <section className="page"><PageHeader eyebrow="CRITERIO & IMPACTO" title="Evaluar proyectos" description="Tu mirada puede convertir una buena idea en la próxima gran historia." />{selected ? <form className="score-form" onSubmit={submit}><button type="button" className="back-button" onClick={() => setSelected(null)}>← Volver a proyectos</button><h2>{selected.title}</h2><p>{selected.description}</p>{["Investigación y enfoque técnico (30%)", "Traducción mecánica del problema (30%)", "Jugabilidad y experiencia web (25%)", "Presentación flash en vivo (15%)"].map((label, index) => <label key={label} className="score-row"><span>{label}<small>Califica de 1.0 a 5.0</small></span><input type="number" min="1" max="5" step="0.1" value={scores[index]} onChange={(event) => setScores(scores.map((score, i) => i === index ? Number(event.target.value) : score))} /></label>)}<div className="score-total"><span>Puntaje ponderado</span><strong>{total.toFixed(2)} <small>/ 5</small></strong></div><button className="primary-button wide">Guardar evaluación →</button></form> : <div className="score-project-list">{projects.length === 0 ? <Empty text="No hay proyectos pendientes." /> : projects.map((project, index) => <button className="score-project" key={project.id} onClick={() => setSelected(project)}><span className="rank">{String(index + 1).padStart(2, "0")}</span><span><strong>{project.title}</strong><small>{project.description}</small></span><span className="arrow">→</span></button>)}</div>}</section>;
 }
 
 function WinnersView({ notify }: { notify: (message: string) => void }) {
@@ -314,7 +417,7 @@ function WinnersView({ notify }: { notify: (message: string) => void }) {
               <span className="eyebrow">{winner.category}</span>
               <h2>{winner.project?.title ?? "Sin ganador todavía"}</h2>
               <p>{winner.project ? winner.description : "Se necesita al menos una evaluación para definir esta categoría."}</p>
-              {winner.score !== null && <strong className="winner-score">{Number(winner.score).toFixed(2)} <small>/ 40</small></strong>}
+              {winner.score !== null && <strong className="winner-score">{Number(winner.score).toFixed(2)} <small>/ 5</small></strong>}
             </article>
           ))}
         </div>
@@ -325,17 +428,17 @@ function WinnersView({ notify }: { notify: (message: string) => void }) {
 
 function RulesView() {
   const criteria = [
-    ["01", "Jugabilidad y diversión", "Qué tan entretenido es el juego y qué tan bien responden sus controles."],
-    ["02", "Creatividad e innovación", "Originalidad de la idea, las mecánicas y la forma de resolver el reto."],
-    ["03", "Diseño y estética", "Coherencia visual, dirección artística, interfaz y presentación."],
-    ["04", "Ejecución técnica y web", "Rendimiento, estabilidad y funcionamiento correcto en el navegador."],
+    ["01", "Investigación y enfoque técnico (30%)", "Comprensión y demostración del concepto técnico asignado."],
+    ["02", "Traducción mecánica del problema (30%)", "Conversión del concepto en una mecánica divertida e intuitiva."],
+    ["03", "Jugabilidad y experiencia web (25%)", "Estabilidad, controles y respuesta del juego en el navegador."],
+    ["04", "Presentación flash en vivo (15%)", "Claridad y seguridad de la exposición de dos minutos."],
   ];
   const categories = [
-    ["🏆", "Mejor videojuego", "Mayor promedio del puntaje total.", "Premio principal"],
-    ["✨", "Juego más creativo", "Mayor promedio en creatividad e innovación.", "Premio especial"],
-    ["🎮", "Mejor experiencia de juego", "Mayor promedio en jugabilidad y diversión.", "Premio especial"],
-    ["🎨", "Mejor diseño", "Mayor promedio en diseño y estética.", "Premio especial"],
-    ["⚙️", "Mejor ejecución técnica y web", "Mayor promedio en ejecución técnica y web.", "Premio especial"],
+    ["🏆", "Mejor Videojuego", "Mayor promedio en el puntaje total acumulado de todas las categorías.", "Premio principal"],
+    ["✨", "Juego Más Creativo", "Mayor promedio en creatividad, innovación y traducción mecánica del problema técnico asignado.", "Premio especial"],
+    ["🎮", "Mejor Experiencia de Juego", "Mayor promedio en jugabilidad, diversión e interactividad.", "Premio especial"],
+    ["🎨", "Mejor Diseño", "Mayor promedio en diseño, estética y coherencia visual del entorno web.", "Premio especial"],
+    ["⚙️", "Mejor Ejecución Técnica y Web", "Mayor promedio en ejecución técnica y estabilidad web, incluyendo despliegue en Itch.io.", "Premio especial"],
   ];
 
   return (
@@ -371,7 +474,7 @@ function RulesView() {
         <div className="rules-section-heading">
           <span className="eyebrow">EVALUACIÓN</span>
           <h2>¿Cómo se califica?</h2>
-          <p>Cada criterio recibe una nota de <strong>1.0 a 10.0</strong>. El máximo total es de <strong>40 puntos</strong>.</p>
+          <p>Cada criterio recibe una nota de <strong>1.0 a 5.0</strong>. El resultado final es ponderado sobre <strong>5.0</strong>.</p>
         </div>
         <div className="criteria-grid">
           {criteria.map(([number, title, description]) => (
@@ -379,7 +482,7 @@ function RulesView() {
               <span className="criterion-number">{number}</span>
               <h3>{title}</h3>
               <p>{description}</p>
-              <div className="criterion-scale"><span>1</span><i /><span>10</span></div>
+              <div className="criterion-scale"><span>1</span><i /><span>5</span></div>
             </article>
           ))}
         </div>

@@ -16,6 +16,23 @@ export interface Event {
   start_date: string;
   end_date: string;
   is_active: boolean;
+  access_code?: string;
+}
+
+export interface Topic {
+  id: string;
+  event_id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  is_active: boolean;
+}
+
+export interface Assignment {
+  id: string;
+  event_id: string;
+  participant_id: string;
+  topic: Topic;
 }
 
 export interface Project {

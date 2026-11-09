@@ -58,6 +58,7 @@ class Event(Base):
     start_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     end_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    access_code: Mapped[str] = mapped_column(String(20), unique=True, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, server_default=func.current_timestamp(), nullable=False
     )
@@ -65,6 +66,9 @@ class Event(Base):
         secondary=event_participants, back_populates="events"
     )
     projects: Mapped[list["Project"]] = relationship(
+        back_populates="event", cascade="all, delete-orphan"
+    )
+    topics: Mapped[list["EventTopic"]] = relationship(
         back_populates="event", cascade="all, delete-orphan"
     )
 
@@ -95,6 +99,49 @@ class Technology(Base):
     id: Mapped[str] = mapped_column(CHAR(36), primary_key=True, default=uuid4_string)
     name: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
     slug: Mapped[str] = mapped_column(String(50), unique=True, nullable=False)
+
+
+class EventTopic(Base):
+    __tablename__ = "event_topics"
+    __table_args__ = (UniqueConstraint("event_id", "slug", name="uq_event_topic_slug"),)
+
+    id: Mapped[str] = mapped_column(CHAR(36), primary_key=True, default=uuid4_string)
+    event_id: Mapped[str] = mapped_column(
+        CHAR(36), ForeignKey("events.id", ondelete="CASCADE"), nullable=False
+    )
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    slug: Mapped[str] = mapped_column(String(150), nullable=False)
+    description: Mapped[str | None] = mapped_column(Text)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.current_timestamp(), nullable=False
+    )
+    event: Mapped[Event] = relationship(back_populates="topics")
+
+
+class ParticipantTopicAssignment(Base):
+    __tablename__ = "participant_topic_assignments"
+    __table_args__ = (
+        UniqueConstraint(
+            "event_id", "participant_id", name="uq_assignment_participant_event"
+        ),
+        UniqueConstraint("event_id", "topic_id", name="uq_assignment_topic_event"),
+    )
+
+    id: Mapped[str] = mapped_column(CHAR(36), primary_key=True, default=uuid4_string)
+    event_id: Mapped[str] = mapped_column(
+        CHAR(36), ForeignKey("events.id", ondelete="CASCADE"), nullable=False
+    )
+    participant_id: Mapped[str] = mapped_column(
+        CHAR(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    topic_id: Mapped[str] = mapped_column(
+        CHAR(36), ForeignKey("event_topics.id", ondelete="CASCADE"), nullable=False
+    )
+    assigned_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.current_timestamp(), nullable=False
+    )
+    topic: Mapped[EventTopic] = relationship()
 
 
 class Project(Base):

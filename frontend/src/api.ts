@@ -1,4 +1,4 @@
-import type { Evaluation, Event, MyProject, Project, TokenResponse, User, Winner } from "./types";
+import type { Assignment, Evaluation, Event, MyProject, Project, TokenResponse, User, Winner } from "./types";
 
 const API_URL = import.meta.env.VITE_API_URL || "http://127.0.0.1:8000/api/v1";
 const API_KEY = import.meta.env.VITE_API_KEY || "";
@@ -86,8 +86,24 @@ export function userFromToken(token: string): User["role"] {
 }
 
 export const getEvents = () => api<Event[]>("/events");
+export const getAdminEvents = () => api<Array<Event & { access_code: string }>>("/events/admin/list");
 export const createEvent = (input: Omit<Event, "id">) =>
   api<Event>("/events", { method: "POST", body: JSON.stringify(input) });
+export const updateEvent = (id: string, input: Omit<Event, "id">) =>
+  api<Event>(`/events/${id}`, { method: "PUT", body: JSON.stringify(input) });
+export const setEventStatus = (id: string, isActive: boolean) =>
+  api<Event>(`/events/${id}/status?is_active=${isActive}`, { method: "PATCH" });
+export const deleteEvent = (id: string) =>
+  api<void>(`/events/${id}`, { method: "DELETE" });
+export const getMyAssignment = (eventId: string) =>
+  api<Assignment | null>(`/events/${eventId}/assignments/me`);
+export const joinEvent = (accessCode: string) =>
+  api<{ event: Event; assignment: Assignment }>("/events/join", {
+    method: "POST",
+    body: JSON.stringify({ access_code: accessCode }),
+  });
+export const uploadTopics = (eventId: string, topics: Array<{ name: string; slug: string; description?: string }>) =>
+  api(`/events/${eventId}/topics`, { method: "POST", body: JSON.stringify(topics) });
 export const getProjects = () => api<Project[]>("/projects");
 export const getWinners = () => api<Winner[]>("/projects/winners");
 export const getMyProjects = async () => {
@@ -103,7 +119,7 @@ export const createProject = (input: {
   event_id: string;
   title: string;
   description: string;
-  repository_url: string;
+  repository_url?: string;
   demo_url: string;
 }) => api<Project>("/projects", { method: "POST", body: JSON.stringify(input) });
 export const evaluateProject = (projectId: string, scores: Record<string, number>) =>

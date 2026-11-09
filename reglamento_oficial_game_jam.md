@@ -38,30 +38,30 @@ el orden mostrado; cuando un proyecto gana una categoría, queda excluido de las
 siguientes. Así se garantiza que los reconocimientos se repartan entre
 proyectos diferentes.
 
-### 🏆 Mejor videojuego — Premio principal
-Se entrega al proyecto con el mayor promedio de puntaje total.
+### 🏆 Mejor Videojuego — Premio principal
+Se entrega al proyecto con el mayor promedio en el puntaje total acumulado de todas las categorías.
 * 1 Desk Mat
 * 1 Gorra negra
 * Stickers Kiro
 
-### ✨ Juego más creativo
-Se entrega al proyecto con el mayor promedio en **Creatividad e innovación**.
+### ✨ Juego Más Creativo
+Se entrega al proyecto con el mayor promedio en **creatividad, innovación y traducción mecánica del problema técnico asignado**.
 * 1 Gorra negra
 * 1 Cartuchera
 * Stickers AWS/Kiro
 
-### 🎮 Mejor experiencia de juego
-Se entrega al proyecto con el mayor promedio en **Jugabilidad y diversión**.
+### 🎮 Mejor Experiencia de Juego
+Se entrega al proyecto con el mayor promedio en **jugabilidad, diversión e interactividad**.
 * 1 Desk Mat
 * 1 Fidget cube
 * Stickers
 
-### 🎨 Mejor diseño
-Se entrega al proyecto con el mayor promedio en **Diseño y estética**.
+### 🎨 Mejor Diseño
+Se entrega al proyecto con el mayor promedio en **diseño, estética y coherencia visual del entorno web**.
 * 1 cartuchera.
 
-### ⚙️ Mejor ejecución técnica y web
-Se entrega al proyecto con el mayor promedio en **Ejecución técnica y web**.
+### ⚙️ Mejor Ejecución Técnica y Web
+Se entrega al proyecto con el mayor promedio en **ejecución técnica y estabilidad web**, incluyendo cero errores en consola y despliegue impecable en Itch.io.
 
 ### 🎁 Premio sorpresa
 * 1 fidget cube.

@@ -11,7 +11,14 @@ from app.application.dto.winner import WinnerResponse
 from app.core.database import get_session
 from app.core.dependencies import get_current_user, require_roles
 from app.core.security import require_api_key
-from app.infrastructure.models.models import Evaluation, Project, User, UserRole
+from app.infrastructure.models.models import (
+    Evaluation,
+    Event,
+    ParticipantTopicAssignment,
+    Project,
+    User,
+    UserRole,
+)
 
 router = APIRouter(
     prefix="/projects",
@@ -22,32 +29,32 @@ router = APIRouter(
 WINNER_CATEGORIES = (
     (
         "🏆",
-        "Mejor videojuego",
-        "Premio principal: mejor resultado integral.",
+        "Mejor Videojuego",
+        "Mayor promedio en el puntaje total acumulado de todas las categorías.",
         Evaluation.total_score,
     ),
     (
         "✨",
-        "Juego más creativo",
-        "La idea y las mecánicas más originales.",
+        "Juego Más Creativo",
+        "Mayor promedio en creatividad, innovación y traducción mecánica del problema técnico asignado.",
         Evaluation.criterion_two_score,
     ),
     (
         "🎮",
-        "Mejor experiencia de juego",
-        "La propuesta más entretenida y disfrutable.",
-        Evaluation.criterion_one_score,
+        "Mejor Experiencia de Juego",
+        "Mayor promedio en jugabilidad, diversión e interactividad.",
+        Evaluation.criterion_three_score,
     ),
     (
         "🎨",
-        "Mejor diseño",
-        "La propuesta visual más coherente y atractiva.",
+        "Mejor Diseño",
+        "Mayor promedio en diseño, estética y coherencia visual del entorno web.",
         Evaluation.criterion_three_score,
     ),
     (
         "⚙️",
-        "Mejor ejecución técnica y web",
-        "El juego que mejor funciona en el navegador.",
+        "Mejor Ejecución Técnica y Web",
+        "Mayor promedio en ejecución técnica y estabilidad web, incluyendo despliegue en Itch.io.",
         Evaluation.criterion_four_score,
     ),
 )
@@ -76,11 +83,12 @@ async def list_winners(
     winners: list[WinnerResponse] = []
     awarded_project_ids: set[str] = set()
     for emoji, category, description, score_field in WINNER_CATEGORIES:
+        average_score = func.round(func.avg(score_field), 2)
         query = (
-            select(Project, func.avg(score_field).label("score"))
+            select(Project, average_score.label("score"))
             .join(Evaluation, Evaluation.project_id == Project.id)
             .group_by(Project.id)
-            .order_by(func.avg(score_field).desc(), Project.created_at.asc(), Project.id.asc())
+            .order_by(average_score.desc(), Project.created_at.asc(), Project.id.asc())
             .limit(1)
         )
         if awarded_project_ids:
@@ -158,7 +166,12 @@ async def evaluate_project(
     )
     evaluation = result.scalar_one_or_none()
     scores = payload.model_dump()
-    scores["total_score"] = sum(scores.values(), Decimal("0.00"))
+    scores["total_score"] = (
+        scores["criterion_one_score"] * Decimal("0.30")
+        + scores["criterion_two_score"] * Decimal("0.30")
+        + scores["criterion_three_score"] * Decimal("0.25")
+        + scores["criterion_four_score"] * Decimal("0.15")
+    ).quantize(Decimal("0.01"))
 
     if evaluation is None:
         evaluation = Evaluation(
@@ -187,12 +200,42 @@ async def create_project(
     current_user: Annotated[User, Depends(get_current_user)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Project:
+    event = await session.get(Event, payload.event_id)
+    if event is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
+    if current_user.role == UserRole.participant:
+        existing_project = await session.scalar(
+            select(Project).where(Project.user_id == current_user.id).limit(1)
+        )
+    else:
+        existing_project = await session.scalar(
+            select(Project).where(
+                Project.event_id == payload.event_id,
+                Project.user_id == current_user.id,
+            )
+        )
+    if existing_project:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "You can only submit one project for one event"
+                if current_user.role == UserRole.participant
+                else "You can only submit one project for this event"
+            ),
+        )
+    if current_user.role == UserRole.participant and await session.scalar(
+        select(ParticipantTopicAssignment).where(
+            ParticipantTopicAssignment.event_id == payload.event_id,
+            ParticipantTopicAssignment.participant_id == current_user.id,
+        )
+    ) is None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="No topic assigned yet")
     project = Project(
         event_id=payload.event_id,
         user_id=current_user.id,
         title=payload.title,
         description=payload.description,
-        repository_url=str(payload.repository_url),
+        repository_url=str(payload.repository_url) if payload.repository_url else None,
         demo_url=str(payload.demo_url),
     )
     session.add(project)

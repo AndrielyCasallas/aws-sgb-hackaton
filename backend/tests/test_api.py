@@ -46,6 +46,11 @@ async def test_admin_creates_event_and_every_authenticated_role_reads_it(client)
     )
     assert response.status_code == 201
     event_id = response.json()["id"]
+    await client.post(
+        f"/api/v1/events/{event_id}/topics",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json=[{"name": "Latencia", "slug": "read-latencia"}],
+    )
 
     for role, email in (
         (UserRole.participant, "participant@example.com"),
@@ -53,12 +58,138 @@ async def test_admin_creates_event_and_every_authenticated_role_reads_it(client)
         (UserRole.admin, "second-admin@example.com"),
     ):
         token = await create_user(client, role, email)
+        if role == UserRole.participant:
+            admin_events = await client.get(
+                "/api/v1/events/admin/list",
+                headers={"Authorization": f"Bearer {admin_token}"},
+            )
+            await client.post(
+                "/api/v1/events/join",
+                headers={"Authorization": f"Bearer {token}"},
+                json={"access_code": admin_events.json()[0]["access_code"]},
+            )
         read_response = await client.get(
             "/api/v1/events",
             headers={"Authorization": f"Bearer {token}"},
         )
         assert read_response.status_code == 200
         assert read_response.json()[0]["id"] == event_id
+
+
+@pytest.mark.asyncio
+async def test_participant_only_sees_joined_events(client):
+    admin_token = await create_user(client, UserRole.admin, "event-visibility-admin@example.com")
+    first_event = await client.post(
+        "/api/v1/events",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "name": "Joined Jam",
+            "slug": "joined-jam",
+            "start_date": "2026-12-01T10:00:00",
+            "end_date": "2026-12-03T18:00:00",
+        },
+    )
+    second_event = await client.post(
+        "/api/v1/events",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "name": "Private Jam",
+            "slug": "private-jam",
+            "start_date": "2027-01-01T10:00:00",
+            "end_date": "2027-01-03T18:00:00",
+        },
+    )
+    first_event_id = first_event.json()["id"]
+    participant_token = await create_user(
+        client, UserRole.participant, "event-visibility-participant@example.com"
+    )
+    await client.post(
+        f"/api/v1/events/{first_event_id}/topics",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json=[{"name": "Latencia", "slug": "visibility-latencia"}],
+    )
+    admin_events = await client.get(
+        "/api/v1/events/admin/list",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    await client.post(
+        "/api/v1/events/join",
+        headers={"Authorization": f"Bearer {participant_token}"},
+        json={
+            "access_code": next(
+                event["access_code"]
+                for event in admin_events.json()
+                if event["id"] == first_event_id
+            )
+        },
+    )
+
+    response = await client.get(
+        "/api/v1/events",
+        headers={"Authorization": f"Bearer {participant_token}"},
+    )
+
+    assert response.status_code == 200
+    assert [event["id"] for event in response.json()] == [first_event_id]
+    assert response.json()[0]["id"] != second_event.json()["id"]
+
+
+@pytest.mark.asyncio
+async def test_participant_cannot_join_another_active_event(client):
+    admin_token = await create_user(client, UserRole.admin, "single-event-admin@example.com")
+    first = await client.post(
+        "/api/v1/events",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "name": "Current Jam",
+            "slug": "current-jam",
+            "start_date": "2026-12-01T10:00:00",
+            "end_date": "2026-12-03T18:00:00",
+        },
+    )
+    second = await client.post(
+        "/api/v1/events",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={
+            "name": "Second Jam",
+            "slug": "second-jam",
+            "start_date": "2026-12-04T10:00:00",
+            "end_date": "2026-12-06T18:00:00",
+        },
+    )
+    await client.post(
+        f"/api/v1/events/{first.json()['id']}/topics",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json=[{"name": "Latencia", "slug": "single-latencia"}],
+    )
+    await client.post(
+        f"/api/v1/events/{second.json()['id']}/topics",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json=[{"name": "Docker", "slug": "single-docker"}],
+    )
+    admin_events = await client.get(
+        "/api/v1/events/admin/list",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    participant_token = await create_user(
+        client, UserRole.participant, "single-event-participant@example.com"
+    )
+    for event_id in (first.json()["id"], second.json()["id"]):
+        response = await client.post(
+            "/api/v1/events/join",
+            headers={"Authorization": f"Bearer {participant_token}"},
+            json={
+                "access_code": next(
+                    event["access_code"]
+                    for event in admin_events.json()
+                    if event["id"] == event_id
+                )
+            },
+        )
+        if event_id == first.json()["id"]:
+            assert response.status_code == 200
+        else:
+            assert response.status_code == 409
 
 
 @pytest.mark.asyncio
@@ -97,6 +228,21 @@ async def test_project_creation_and_role_based_reading(client):
     event_id = event_response.json()["id"]
 
     participant_token = await create_user(client, UserRole.participant, "owner@example.com")
+    admin_events = await client.get(
+        "/api/v1/events/admin/list",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    await client.post(
+        f"/api/v1/events/{event_id}/topics",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json=[{"name": "Latencia", "slug": "latencia", "description": "Respuesta rápida"}],
+    )
+    joined = await client.post(
+        "/api/v1/events/join",
+        headers={"Authorization": f"Bearer {participant_token}"},
+        json={"access_code": next(item["access_code"] for item in admin_events.json() if item["id"] == event_id)},
+    )
+    assert joined.status_code == 200
     project_response = await client.post(
         "/api/v1/projects",
         headers={"Authorization": f"Bearer {participant_token}"},
@@ -109,6 +255,19 @@ async def test_project_creation_and_role_based_reading(client):
         },
     )
     assert project_response.status_code == 201
+
+    second_project_response = await client.post(
+        "/api/v1/projects",
+        headers={"Authorization": f"Bearer {participant_token}"},
+        json={
+            "event_id": event_id,
+            "title": "Another Game",
+            "description": "A second game",
+            "demo_url": "https://example.com/another-game",
+        },
+    )
+    assert second_project_response.status_code == 409
+    assert second_project_response.json()["detail"] == "You can only submit one project for one event"
 
     admin_project_response = await client.post(
         "/api/v1/projects",
@@ -193,10 +352,10 @@ async def test_only_jury_and_admin_can_evaluate_projects(client):
         f"/api/v1/projects/{project_id}/evaluations",
         headers={"Authorization": f"Bearer {participant_token}"},
         json={
-            "criterion_one_score": 8,
-            "criterion_two_score": 8,
-            "criterion_three_score": 8,
-            "criterion_four_score": 8,
+            "criterion_one_score": 4,
+            "criterion_two_score": 4,
+            "criterion_three_score": 4,
+            "criterion_four_score": 4,
         },
     )
     assert forbidden.status_code == 403
@@ -206,36 +365,36 @@ async def test_only_jury_and_admin_can_evaluate_projects(client):
         f"/api/v1/projects/{project_id}/evaluations",
         headers={"Authorization": f"Bearer {jury_token}"},
         json={
-            "criterion_one_score": 8.5,
-            "criterion_two_score": 7,
-            "criterion_three_score": 9,
-            "criterion_four_score": 8.5,
+            "criterion_one_score": 4.5,
+            "criterion_two_score": 3.5,
+            "criterion_three_score": 5,
+            "criterion_four_score": 4.5,
         },
     )
     assert evaluated.status_code == 201
-    assert evaluated.json()["total_score"] == "33.00"
+    assert evaluated.json()["total_score"] == "4.32"
 
     updated = await client.post(
         f"/api/v1/projects/{project_id}/evaluations",
         headers={"Authorization": f"Bearer {jury_token}"},
         json={
-            "criterion_one_score": 10,
-            "criterion_two_score": 9,
-            "criterion_three_score": 9,
-            "criterion_four_score": 10,
+            "criterion_one_score": 5,
+            "criterion_two_score": 4.5,
+            "criterion_three_score": 4.5,
+            "criterion_four_score": 5,
         },
     )
     assert updated.status_code == 201
-    assert updated.json()["total_score"] == "38.00"
+    assert updated.json()["total_score"] == "4.72"
 
     admin_evaluation = await client.post(
         f"/api/v1/projects/{project_id}/evaluations",
         headers={"Authorization": f"Bearer {admin_token}"},
         json={
-            "criterion_one_score": 10,
-            "criterion_two_score": 10,
-            "criterion_three_score": 10,
-            "criterion_four_score": 10,
+            "criterion_one_score": 5,
+            "criterion_two_score": 5,
+            "criterion_three_score": 5,
+            "criterion_four_score": 5,
         },
     )
     assert admin_evaluation.status_code == 201
@@ -258,6 +417,12 @@ async def test_only_jury_and_admin_can_evaluate_projects(client):
     )
     assert evaluations.status_code == 200
     assert len(evaluations.json()) == 2
+    winners = await client.get(
+        "/api/v1/projects/winners",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert winners.status_code == 200
+    assert winners.json()[0]["score"] == "4.86"
 
 
 @pytest.mark.asyncio
@@ -274,6 +439,20 @@ async def test_participant_can_see_own_project_evaluations_only(client):
         },
     )
     participant_token = await create_user(client, UserRole.participant, "results-owner@example.com")
+    admin_events = await client.get(
+        "/api/v1/events/admin/list",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    await client.post(
+        f"/api/v1/events/{event_response.json()['id']}/topics",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json=[{"name": "Latencia", "slug": "latencia", "description": "Respuesta rápida"}],
+    )
+    await client.post(
+        "/api/v1/events/join",
+        headers={"Authorization": f"Bearer {participant_token}"},
+        json={"access_code": next(item["access_code"] for item in admin_events.json() if item["id"] == event_response.json()["id"])},
+    )
     project_response = await client.post(
         "/api/v1/projects",
         headers={"Authorization": f"Bearer {participant_token}"},
@@ -291,10 +470,10 @@ async def test_participant_can_see_own_project_evaluations_only(client):
         f"/api/v1/projects/{project_id}/evaluations",
         headers={"Authorization": f"Bearer {jury_token}"},
         json={
-            "criterion_one_score": 8,
-            "criterion_two_score": 9,
-            "criterion_three_score": 7,
-            "criterion_four_score": 10,
+            "criterion_one_score": 4,
+            "criterion_two_score": 4.5,
+            "criterion_three_score": 3.5,
+            "criterion_four_score": 5,
         },
     )
     assert evaluation.status_code == 201
@@ -311,7 +490,7 @@ async def test_participant_can_see_own_project_evaluations_only(client):
         headers={"Authorization": f"Bearer {participant_token}"},
     )
     assert own_evaluations.status_code == 200
-    assert own_evaluations.json()[0]["total_score"] == "34.00"
+    assert own_evaluations.json()[0]["total_score"] == "4.18"
 
 
 @pytest.mark.asyncio
@@ -328,6 +507,20 @@ async def test_only_admin_can_read_winners_by_category(client):
         },
     )
     participant_token = await create_user(client, UserRole.participant, "winners-owner@example.com")
+    admin_events = await client.get(
+        "/api/v1/events/admin/list",
+        headers={"Authorization": "Bearer " + admin_token},
+    )
+    await client.post(
+        f"/api/v1/events/{event_response.json()['id']}/topics",
+        headers={"Authorization": "Bearer " + admin_token},
+        json=[{"name": "Latencia", "slug": "latencia", "description": "Respuesta rápida"}],
+    )
+    await client.post(
+        "/api/v1/events/join",
+        headers={"Authorization": "Bearer " + participant_token},
+        json={"access_code": next(item["access_code"] for item in admin_events.json() if item["id"] == event_response.json()["id"])},
+    )
     project_response = await client.post(
         "/api/v1/projects",
         headers={"Authorization": "Bearer " + participant_token},
@@ -344,10 +537,10 @@ async def test_only_admin_can_read_winners_by_category(client):
         f"/api/v1/projects/{project_response.json()['id']}/evaluations",
         headers={"Authorization": "Bearer " + jury_token},
         json={
-            "criterion_one_score": 9,
-            "criterion_two_score": 8,
-            "criterion_three_score": 10,
-            "criterion_four_score": 7,
+            "criterion_one_score": 4.5,
+            "criterion_two_score": 4,
+            "criterion_three_score": 5,
+            "criterion_four_score": 3.5,
         },
     )
     assert evaluation.status_code == 201
@@ -364,11 +557,11 @@ async def test_only_admin_can_read_winners_by_category(client):
     )
     assert winners.status_code == 200
     assert {winner["category"] for winner in winners.json()} == {
-        "Mejor videojuego",
-        "Juego más creativo",
-        "Mejor experiencia de juego",
-        "Mejor diseño",
-        "Mejor ejecución técnica y web",
+        "Mejor Videojuego",
+        "Juego Más Creativo",
+        "Mejor Experiencia de Juego",
+        "Mejor Diseño",
+        "Mejor Ejecución Técnica y Web",
     }
     awarded_projects = [
         winner["project"]["id"] for winner in winners.json() if winner["project"] is not None

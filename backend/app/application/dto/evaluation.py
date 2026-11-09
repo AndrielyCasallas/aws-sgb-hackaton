@@ -5,10 +5,10 @@ from pydantic import BaseModel, Field
 
 
 class EvaluationCreate(BaseModel):
-    criterion_one_score: Decimal = Field(ge=1, le=10, decimal_places=1)
-    criterion_two_score: Decimal = Field(ge=1, le=10, decimal_places=1)
-    criterion_three_score: Decimal = Field(ge=1, le=10, decimal_places=1)
-    criterion_four_score: Decimal = Field(ge=1, le=10, decimal_places=1)
+    criterion_one_score: Decimal = Field(ge=1, le=5, decimal_places=1)
+    criterion_two_score: Decimal = Field(ge=1, le=5, decimal_places=1)
+    criterion_three_score: Decimal = Field(ge=1, le=5, decimal_places=1)
+    criterion_four_score: Decimal = Field(ge=1, le=5, decimal_places=1)
 
 
 class EvaluationResponse(BaseModel):

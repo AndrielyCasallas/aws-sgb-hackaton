@@ -5,7 +5,7 @@ class ProjectCreate(BaseModel):
     event_id: str = Field(min_length=36, max_length=36)
     title: str = Field(min_length=1, max_length=150)
     description: str = Field(min_length=1)
-    repository_url: AnyHttpUrl
+    repository_url: AnyHttpUrl | None = None
     demo_url: AnyHttpUrl
     technology_ids: list[str] = Field(default_factory=list)
 

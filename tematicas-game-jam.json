@@ -1,0 +1,153 @@
+
+[
+  {
+    "name": "El Laboratorio de las Variables",
+    "slug": "laboratorio-variables",
+    "description": "Un juego de recolección donde el jugador debe recoger valores y almacenarlos en recipientes identificados con nombres de variables. Para superar cada nivel debe intercambiar, modificar y utilizar los valores correctamente."
+  },
+  {
+    "name": "La Carrera de los Operadores",
+    "slug": "carrera-operadores",
+    "description": "Un juego de carreras donde el jugador debe resolver operaciones matemáticas y seleccionar los operadores correctos para acelerar su vehículo. Cada respuesta correcta aumenta la velocidad y permite superar obstáculos."
+  },
+  {
+    "name": "El Laberinto de las Condicionales",
+    "slug": "laberinto-condicionales",
+    "description": "Un juego de laberinto donde el jugador debe elegir diferentes caminos según las condiciones que aparecen en pantalla. Para encontrar la salida debe utilizar comparaciones, decisiones y estructuras if, else."
+  },
+  {
+    "name": "El Ciclo Infinito",
+    "slug": "ciclo-infinito",
+    "description": "Un juego de plataformas donde el personaje debe repetir movimientos para alcanzar objetivos y superar obstáculos. El jugador debe controlar ciclos de repetición y determinar cuándo detenerlos para evitar quedar atrapado."
+  },
+  {
+    "name": "El Misterio de las Funciones",
+    "slug": "misterio-funciones",
+    "description": "Un juego de exploración donde el jugador encuentra máquinas que realizan diferentes operaciones. Debe introducir los valores necesarios, activar cada función y utilizar los resultados para resolver acertijos."
+  },
+  {
+    "name": "La Fábrica de Arreglos",
+    "slug": "fabrica-arreglos",
+    "description": "Un juego de organización donde el jugador debe ubicar objetos en casillas numeradas de una fábrica. Debe utilizar posiciones e índices para almacenar, intercambiar y recuperar elementos sin equivocarse."
+  },
+  {
+    "name": "Cazadores de Errores",
+    "slug": "cazadores-errores",
+    "description": "Un juego de acción donde aparecen fragmentos de código con errores de sintaxis y lógica. El jugador debe identificarlos y corregirlos antes de que desaparezcan de la pantalla."
+  },
+  {
+    "name": "La Búsqueda del Tesoro Digital",
+    "slug": "busqueda-tesoro-digital",
+    "description": "Un juego de exploración donde el jugador debe encontrar objetos ocultos dentro de una colección siguiendo pistas y comparando valores. Cada nivel presenta diferentes desafíos de búsqueda."
+  },
+  {
+    "name": "El Orden Perdido",
+    "slug": "orden-perdido",
+    "description": "Un juego de rompecabezas donde el jugador debe organizar números y objetos desordenados de menor a mayor o según diferentes criterios. Debe realizar intercambios hasta conseguir la secuencia correcta."
+  },
+  {
+    "name": "El Guardián de las Contraseñas",
+    "slug": "guardian-contrasenas",
+    "description": "Un juego de defensa donde el jugador debe construir contraseñas que cumplan requisitos específicos de longitud, caracteres y combinaciones. Cada contraseña válida permite proteger una nueva zona del juego."
+  },
+  {
+    "name": "La Calculadora Loca",
+    "slug": "calculadora-loca",
+    "description": "Un juego de desafíos matemáticos donde el jugador debe combinar números y operadores para alcanzar resultados específicos. Los niveles aumentan progresivamente la dificultad de las operaciones."
+  },
+  {
+    "name": "El Cajero Automático",
+    "slug": "cajero-automatico",
+    "description": "Una simulación interactiva donde el jugador debe administrar una cuenta bancaria ficticia realizando depósitos, retiros y consultas de saldo. Debe evitar retirar cantidades superiores al dinero disponible."
+  },
+  {
+    "name": "El Robot Programador",
+    "slug": "robot-programador",
+    "description": "Un juego de estrategia donde el jugador debe programar los movimientos de un robot mediante instrucciones ordenadas para recoger objetos, evitar obstáculos y llegar a una meta utilizando secuencias lógicas."
+  },
+  {
+    "name": "La Torre de los Bucles",
+    "slug": "torre-bucles",
+    "description": "Un juego de construcción donde el jugador debe apilar bloques siguiendo patrones repetitivos. Debe reconocer cuándo utilizar ciclos y cuántas repeticiones necesita para completar cada estructura."
+  },
+  {
+    "name": "El Detector de Números",
+    "slug": "detector-numeros",
+    "description": "Un juego de clasificación donde aparecen números de diferentes características y el jugador debe separarlos en categorías como pares, impares, positivos, negativos y múltiplos de determinados valores."
+  },
+  {
+    "name": "La Memoria de los Patrones",
+    "slug": "memoria-patrones",
+    "description": "Un juego de memoria donde el jugador debe observar secuencias de colores, números y símbolos para reproducirlas en el mismo orden. Cada nivel agrega nuevos elementos y aumenta la longitud de las secuencias."
+  },
+  {
+    "name": "El Simulador de Preguntas",
+    "slug": "simulador-preguntas",
+    "description": "Un juego de trivia donde el jugador debe responder preguntas de diferentes categorías, acumular puntos y desbloquear niveles. Debe administrar vidas, tiempo y puntuaciones mediante variables y estructuras condicionales."
+  },
+  {
+    "name": "El Semáforo Inteligente",
+    "slug": "semaforo-inteligente",
+    "description": "Un juego de simulación donde el jugador debe controlar un sistema de semáforos para permitir el paso de vehículos y peatones sin provocar accidentes. Debe gestionar secuencias, tiempos y condiciones para mantener el tráfico organizado."
+  },
+  {
+    "name": "El Laberinto de las Coordenadas",
+    "slug": "laberinto-coordenadas",
+    "description": "Un juego de navegación donde el jugador controla un personaje mediante coordenadas horizontales y verticales. Debe realizar movimientos calculados para recoger objetos, evitar obstáculos y encontrar la salida."
+  },
+  {
+    "name": "La Carrera de los Arreglos",
+    "slug": "carrera-arreglos",
+    "description": "Un juego de velocidad donde el jugador debe recorrer una secuencia de casillas y seleccionar los elementos que cumplen una condición determinada. Cada selección correcta permite avanzar y completar recorridos."
+  },
+  {
+    "name": "El Traductor de Palabras",
+    "slug": "traductor-palabras",
+    "description": "Un juego de palabras donde el jugador debe completar, modificar y comparar cadenas de texto para resolver desafíos. Debe encontrar letras, identificar palabras y construir mensajes utilizando operaciones con cadenas."
+  },
+  {
+    "name": "El Contador de Monedas",
+    "slug": "contador-monedas",
+    "description": "Un juego de recolección donde el personaje debe recoger monedas mientras avanza por diferentes escenarios. El jugador debe llevar correctamente la cuenta de los objetos recolectados y alcanzar objetivos de puntuación."
+  },
+  {
+    "name": "El Desafío de los Números Aleatorios",
+    "slug": "desafio-numeros-aleatorios",
+    "description": "Un juego de azar donde el jugador participa en desafíos de dados, ruletas y combinaciones numéricas. Debe utilizar números aleatorios para superar pruebas y descubrir patrones en los resultados."
+  },
+  {
+    "name": "El Validador de Formularios",
+    "slug": "validador-formularios",
+    "description": "Un juego de simulación donde el jugador debe completar formularios de diferentes personajes verificando que los datos sean correctos. Debe detectar campos vacíos, formatos incorrectos y valores que no cumplen las condiciones."
+  },
+  {
+    "name": "El Desafío de los Eventos",
+    "slug": "desafio-eventos",
+    "description": "Un juego de reacción donde el jugador debe presionar botones, utilizar teclas y realizar acciones en momentos específicos para conseguir puntos. Cada interacción genera un evento que modifica el estado del juego."
+  },
+  {
+    "name": "La Aventura de las Listas",
+    "slug": "aventura-listas",
+    "description": "Un juego de aventuras donde el personaje debe administrar un inventario de objetos para resolver misiones. Puede agregar, eliminar, buscar y utilizar elementos de una lista según las necesidades de cada desafío."
+  },
+  {
+    "name": "El Constructor de Algoritmos",
+    "slug": "constructor-algoritmos",
+    "description": "Un juego de rompecabezas donde el jugador debe organizar bloques de instrucciones para completar diferentes tareas. Debe construir secuencias lógicas que permitan resolver problemas utilizando pasos ordenados."
+  },
+  {
+    "name": "El Depurador de Código",
+    "slug": "depurador-codigo",
+    "description": "Un juego de investigación donde el jugador debe observar la ejecución de pequeños programas, seguir los cambios de las variables e identificar la instrucción responsable de un resultado incorrecto."
+  },
+  {
+    "name": "La Fábrica de Reciclaje",
+    "slug": "fabrica-reciclaje",
+    "description": "Un juego de clasificación donde el jugador debe organizar objetos según sus características, separarlos en diferentes contenedores y cumplir objetivos de producción. Cada nivel requiere aplicar condiciones, ciclos y contadores."
+  },
+  {
+    "name": "El Rescate del Código",
+    "slug": "rescate-codigo",
+    "description": "Un juego de plataformas donde el jugador debe superar habitaciones resolviendo pequeños desafíos de programación. Cada puerta requiere completar una operación, identificar una condición o construir una secuencia de instrucciones para avanzar."
+  }
+]
